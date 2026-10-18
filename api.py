@@ -55,8 +55,9 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     try:
         result = ask_bot(req.message)
         
+        # Smart fix: If the bot says it doesn't know or tells them to contact support, hide the sources
         answer_lower = result["answer"].lower()
-        if "i don't have that information" in answer_lower or "i don't have any information" in answer_lower:
+        if "don't have that information" in answer_lower or "don't have any information" in answer_lower or "contact us at support" in answer_lower:
             result["sources"] = []
             
         return result
