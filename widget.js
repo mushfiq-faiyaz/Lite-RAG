@@ -2,7 +2,7 @@
     // ==========================================
     // CONFIGURATION (Change these for deployment)
     // ==========================================
-    const API_URL = "http://127.0.0.1:8000/chat"; 
+    const API_URL = "https://lite-rag.onrender.com/chat"; 
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Acme Support";
     const PRIMARY_COLOR = "#2563eb"; // Blue
