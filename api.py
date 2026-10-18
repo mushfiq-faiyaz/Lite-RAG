@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Header, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -24,6 +25,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ==========================================
+# SERVE THE FRONTEND FILES
+# ==========================================
+@app.get("/")
+def serve_index():
+    return FileResponse("test.html")
+
+@app.get("/widget.js")
+def serve_widget():
+    return FileResponse("widget.js")
+
+# ==========================================
+# API ENDPOINTS
+# ==========================================
 class ChatRequest(BaseModel):
     message: str
 
@@ -32,7 +47,7 @@ def health():
     return {"status": "ok"}
 
 @app.post("/chat")
-@limiter.limit("10/minute") # <--- THIS PREVENTS SPAM AND PROTECTS YOUR GROQ KEY
+@limiter.limit("10/minute")
 def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     if x_auth_token != AUTH_TOKEN:
         raise HTTPException(status_code=401, detail="Unauthorized")
@@ -40,7 +55,6 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     try:
         result = ask_bot(req.message)
         
-        # Hide sources if the bot doesn't know the answer
         answer_lower = result["answer"].lower()
         if "i don't have that information" in answer_lower or "i don't have any information" in answer_lower:
             result["sources"] = []
@@ -49,6 +63,10 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     except Exception as e:
         return {"answer": "Sorry, an error occurred.", "sources": [], "error": str(e)}
 
+# ==========================================
+# THE MAGIC STARTUP SCRIPT
+# ==========================================
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    print("🚀 Starting API and serving website at http://127.0.0.1:8000")
+    uvicorn.run("api:app", host="127.0.0.1", port=8000, reload=True)
