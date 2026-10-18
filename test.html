@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Website with Lite RAG</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f4f4f9; margin: 0; padding: 40px; }
+        .content { max-width: 600px; margin: 0 auto; }
+        
+        /* Chat Widget Styles */
+        #chat-container { position: fixed; bottom: 20px; right: 20px; width: 350px; background: #fff; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #e0e0e0; }
+        #chat-header { background: #2563eb; color: white; padding: 16px; font-weight: bold; display: flex; justify-content: space-between; }
+        #chat-messages { height: 400px; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        
+        .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; }
+        .msg.user { background: #2563eb; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg.bot { background: #f0f2f5; color: #1f2937; align-self: flex-start; border-bottom-left-radius: 2px; }
+        
+        .sources { font-size: 11px; color: #6b7280; margin-top: 6px; border-top: 1px solid #e5e7eb; padding-top: 6px; }
+        
+        #chat-input-area { display: flex; padding: 12px; border-top: 1px solid #e0e0e0; background: #fff; gap: 8px; }
+        #chat-input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 20px; outline: none; }
+        #send-btn { background: #2563eb; color: white; border: none; padding: 10px 16px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        #send-btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div class="content">
+        <h1>Welcome to Acme Dental</h1>
+        <p>Use the chat widget in the bottom right corner to ask questions about our policies, hours, or pricing.</p>
+    </div>
+
+    <!-- CHAT WIDGET -->
+    <div id="chat-container">
+        <div id="chat-header">
+            <span>Acme Support</span>
+            <span>🟢 Online</span>
+        </div>
+        <div id="chat-messages">
+            <div class="msg bot">Hi! I am the AI assistant. How can I help you today?</div>
+        </div>
+        <div id="chat-input-area">
+            <input type="text" id="chat-input" placeholder="Type your question..." onkeypress="handleEnter(event)">
+            <button id="send-btn" onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // YOUR SECRET TOKEN MUST MATCH THE .env FILE
+        const API_URL = "http://127.0.0.1:8000/chat";
+        const AUTH_TOKEN = "my_secret_token_123"; 
+
+        async function sendMessage() {
+            const input = document.getElementById("chat-input");
+            const btn = document.getElementById("send-btn");
+            const messages = document.getElementById("chat-messages");
+            const text = input.value.trim();
+
+            if (!text) return;
+
+            // Add user message
+            messages.innerHTML += `<div class="msg user">${text}</div>`;
+            input.value = "";
+            messages.scrollTop = messages.scrollHeight;
+
+            // Disable input while waiting
+            input.disabled = true;
+            btn.disabled = true;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Auth-Token": AUTH_TOKEN
+                    },
+                    body: JSON.stringify({ message: text })
+                });
+
+                const data = await response.json();
+                
+                // Format sources if they exist
+                let sourcesHtml = "";
+                if (data.sources && data.sources.length > 0) {
+                    sourcesHtml = `<div class="sources"><strong>Sources:</strong><br>${data.sources.join("<br>")}</div>`;
+                }
+
+                // Add bot message
+                messages.innerHTML += `<div class="msg bot">${data.answer}${sourcesHtml}</div>`;
+                
+            } catch (error) {
+                messages.innerHTML += `<div class="msg bot" style="color:red;">Error connecting to server.</div>`;
+            } finally {
+                // Re-enable input
+                input.disabled = false;
+                btn.disabled = false;
+                input.focus();
+                messages.scrollTop = messages.scrollHeight;
+            }
+        }
+
+        function handleEnter(e) {
+            if (e.key === "Enter") {
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>
