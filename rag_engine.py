@@ -1,7 +1,9 @@
 import os
+import datetime
 import chromadb
 from groq import Groq
 from dotenv import load_dotenv
+from client_config import SYSTEM_PROMPT
 
 # Load the API key from .env
 load_dotenv()
@@ -25,10 +27,18 @@ def ask_bot(question: str):
     except Exception as e:
         return {"error": "Database not found. Please run ingest.py first.", "sources": []}
 
-    # 2. Search for the top 3 most relevant chunks
+    # 2. Search for chunks (Dynamic top-k based on question type)
+    question_lower = question.lower()
+    
+    # If the user asks for a summary or a list, we need more context (6 chunks instead of 3)
+    if any(word in question_lower for word in ["summary", "changed", "update", "list", "all"]):
+        num_chunks = 6
+    else:
+        num_chunks = 3
+
     results = collection.query(
         query_texts=[question],
-        n_results=3
+        n_results=num_chunks
     )
 
     # Extract the text and metadata (source/page)
@@ -50,10 +60,12 @@ def ask_bot(question: str):
         if source_label not in sources:
             sources.append(source_label)
 
-    # 4. Build the final prompt using the client's system prompt
-    from client_config import SYSTEM_PROMPT
+    # 4. Inject today's date to fix the "time travel" bug
+    today_date = datetime.datetime.now().strftime("%B %d, %Y")
     
     final_prompt = f"""
+Today's date is exactly {today_date}. 
+
 {SYSTEM_PROMPT}
 
 Here is the context from the documentation:

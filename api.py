@@ -55,10 +55,25 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     try:
         result = ask_bot(req.message)
         
-        # Smart fix: If the bot says it doesn't know or tells them to contact support, hide the sources
+        # Smart fix: If the bot says it doesn't know, hide the sources
         answer_lower = result["answer"].lower()
-        if "don't have that information" in answer_lower or "don't have any information" in answer_lower or "contact us at support" in answer_lower:
+        
+        # Check for a variety of refusal phrases
+        refusal_phrases = [
+            "don't have that information",
+            "don't have any information",
+            "don't have the information",
+            "contact us at support",
+            "not in the documentation",
+            "not mentioned in the documentation"
+        ]
+        
+        if any(phrase in answer_lower for phrase in refusal_phrases):
+            # Hide sources if the bot is refusing to answer
             result["sources"] = []
+        else:
+            # Only show the top 2 sources max to keep the UI clean
+            result["sources"] = result["sources"][:2]
             
         return result
     except Exception as e:
