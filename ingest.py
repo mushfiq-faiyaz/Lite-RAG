@@ -40,8 +40,8 @@ def build_knowledge_base():
                 continue
                 
             # Simple chunking: 600 characters per chunk, with 100 characters of overlap
-            chunk_size = 600
-            overlap = 100
+            chunk_size = 400
+            overlap = 50
             
             for i in range(0, len(text), chunk_size - overlap):
                 chunk = text[i:i + chunk_size]
