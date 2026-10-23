@@ -20,20 +20,31 @@ def ask_bot(question: str):
     except Exception as e:
         return {"error": "Database not found. Please run ingest.py first.", "sources": []}
 
-    # 1. Dynamic Retrieval
     question_lower = question.lower()
+    
+    # NEW: Detect if the user is asking about a specific document
+    where_filter = None
+    if "october" in question_lower or "oct" in question_lower:
+        where_filter = {"source": "RanFy_Monthly_Oct2026.pdf"}
+    elif "timeline" in question_lower:
+        where_filter = {"source": "RanFy_Company_Timeline.pdf"}
+
+    # Dynamic top-k
     if any(word in question_lower for word in ["summary", "changed", "update", "list", "all", "compare"]):
         num_chunks = 8
     else:
         num_chunks = 5
 
+    # Apply the filter to the query
     results = collection.query(
         query_texts=[question],
-        n_results=num_chunks
+        n_results=num_chunks,
+        where=where_filter
     )
 
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
+
 
     if not chunks:
         return {"answer": "I don't have any information on that.", "sources": []}
