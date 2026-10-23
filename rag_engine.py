@@ -20,7 +20,7 @@ def ask_bot(question: str):
     except Exception as e:
         return {"error": "Database not found. Please run ingest.py first.", "sources": []}
 
-    # 1. Dynamic Retrieval (Grab more chunks for summaries/lists)
+    # 1. Dynamic Retrieval
     question_lower = question.lower()
     if any(word in question_lower for word in ["summary", "changed", "update", "list", "all", "compare"]):
         num_chunks = 8
@@ -67,11 +67,16 @@ User Question: {question}
         response = groq_client.chat.completions.create(
             model=MODEL_NAME,
             messages=[{"role": "user", "content": final_prompt}],
-            temperature=0, # Keep it strictly factual
+            temperature=0, 
             max_tokens=600
         )
         
         answer = response.choices[0].message.content.strip()
+        
+        # FALLBACK: If the model returns an empty string, force a refusal
+        if not answer or len(answer) < 5:
+            answer = "I don't have that information. Please contact us at support@ranfy.example."
+            
         return {"answer": answer, "sources": sources}
 
     except Exception as e:
