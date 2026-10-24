@@ -11,7 +11,6 @@ groq_client = Groq(api_key=GROQ_API_KEY)
 
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
-MODEL_NAME = "openai/gpt-oss-20b" 
 
 def ask_bot(question: str):
     client = chromadb.PersistentClient(path=DB_DIR)
@@ -22,20 +21,14 @@ def ask_bot(question: str):
 
     question_lower = question.lower()
     
-    # NEW: Detect if the user is asking about a specific document
+    # We removed the hardcoded RanFy where_filter. It now searches the whole database.
     where_filter = None
-    if "october" in question_lower or "oct" in question_lower:
-        where_filter = {"source": "RanFy_Monthly_Oct2026.pdf"}
-    elif "timeline" in question_lower:
-        where_filter = {"source": "RanFy_Company_Timeline.pdf"}
 
-    # Dynamic top-k
     if any(word in question_lower for word in ["summary", "changed", "update", "list", "all", "compare"]):
-        num_chunks = 8
+        num_chunks = 8 
     else:
-        num_chunks = 5
+        num_chunks = 5 
 
-    # Apply the filter to the query
     results = collection.query(
         query_texts=[question],
         n_results=num_chunks,
@@ -45,21 +38,22 @@ def ask_bot(question: str):
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
 
-
     if not chunks:
         return {"answer": "I don't have any information on that.", "sources": []}
 
-    # 2. Build context
     context_text = ""
     sources = []
     
     for chunk, meta in zip(chunks, metadatas):
         context_text += f"\n---\n{chunk}\n"
-        source_label = f"{meta['source']} (Page {meta['page']})"
+        if meta['page'] == "Web":
+            source_label = f"{meta['source']} (Web Page)"
+        else:
+            source_label = f"{meta['source']} (Page {meta['page']})"
+            
         if source_label not in sources:
             sources.append(source_label)
 
-    # 3. Inject Date and Rules
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     
     final_prompt = f"""
@@ -73,25 +67,31 @@ Here is the context from the documentation:
 User Question: {question}
 """
 
-    # 4. Ask Groq
     try:
         response = groq_client.chat.completions.create(
-            model=MODEL_NAME,
+            model="openai/gpt-oss-20b",
             messages=[{"role": "user", "content": final_prompt}],
             temperature=0, 
-            max_tokens=600
+            max_tokens=300 
         )
-        
-        answer = response.choices[0].message.content.strip()
-        
-        # FALLBACK: If the model returns an empty string, force a refusal
-        if not answer or len(answer) < 5:
-            answer = "I don't have that information. Please contact us at support@ranfy.example."
-            
-        return {"answer": answer, "sources": sources}
-
     except Exception as e:
-        return {"answer": "Sorry, I am having trouble connecting to the AI right now.", "sources": [], "error": str(e)}
+        print(f"Primary model failed, falling back... Error: {e}")
+        try:
+            response = groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": final_prompt}],
+                temperature=0, 
+                max_tokens=300
+            )
+        except Exception as e2:
+            return {"answer": "Sorry, the AI service is currently down.", "sources": [], "error": str(e2)}
+        
+    answer = response.choices[0].message.content.strip()
+    
+    if not answer or len(answer) < 5:
+        answer = "I don't have that information. Please contact the clinic directly."
+        
+    return {"answer": answer, "sources": sources}
 
 if __name__ == "__main__":
     print("Bot is ready! Type 'exit' to quit.\n")

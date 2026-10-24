@@ -12,7 +12,6 @@ from dotenv import load_dotenv
 load_dotenv()
 AUTH_TOKEN = os.getenv("AUTH_TOKEN", "my_secret_token_123")
 
-# Setup Rate Limiter
 limiter = Limiter(key_func=get_remote_address)
 app = FastAPI()
 app.state.limiter = limiter
@@ -25,9 +24,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ==========================================
-# SERVE THE FRONTEND FILES
-# ==========================================
 @app.get("/")
 def serve_index():
     return FileResponse("test.html")
@@ -36,9 +32,6 @@ def serve_index():
 def serve_widget():
     return FileResponse("widget.js")
 
-# ==========================================
-# API ENDPOINTS
-# ==========================================
 class ChatRequest(BaseModel):
     message: str
 
@@ -55,10 +48,7 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     try:
         result = ask_bot(req.message)
         
-        # Smart fix: If the bot says it doesn't know, hide the sources
         answer_lower = result["answer"].lower()
-        
-        # Check for a variety of refusal phrases
         refusal_phrases = [
             "don't have that information",
             "don't have any information",
@@ -69,19 +59,14 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
         ]
         
         if any(phrase in answer_lower for phrase in refusal_phrases):
-            # Hide sources if the bot is refusing to answer
             result["sources"] = []
         else:
-            # Only show the top 2 sources max to keep the UI clean
             result["sources"] = result["sources"][:2]
             
         return result
     except Exception as e:
         return {"answer": "Sorry, an error occurred.", "sources": [], "error": str(e)}
 
-# ==========================================
-# THE MAGIC STARTUP SCRIPT
-# ==========================================
 if __name__ == "__main__":
     import uvicorn
     print("🚀 Starting API and serving website at http://127.0.0.1:8000")

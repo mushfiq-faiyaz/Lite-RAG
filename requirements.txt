@@ -5,3 +5,5 @@ pypdf
 python-dotenv
 groq
 slowapi
+requests 
+beautifulsoup4
