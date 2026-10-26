@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Header, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from typing import List, Dict, Any, Optional
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
@@ -34,6 +35,7 @@ def serve_widget():
 
 class ChatRequest(BaseModel):
     message: str
+    history: Optional[List[Dict[str, Any]]] = None
 
 @app.get("/health")
 def health():
@@ -46,23 +48,19 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
         raise HTTPException(status_code=401, detail="Unauthorized")
     
     try:
-        result = ask_bot(req.message)
+        result = ask_bot(req.message, req.history)
+        answer = result.get("answer", "")
         
-        answer_lower = result["answer"].lower()
-        refusal_phrases = [
-            "don't have that information",
-            "don't have any information",
-            "don't have the information",
-            "contact us at support",
-            "not in the documentation",
-            "not mentioned in the documentation"
-        ]
-        
-        if any(phrase in answer_lower for phrase in refusal_phrases):
+        # Block Context Leaks
+        if "[Source Website:" in answer or "[Source Document:" in answer:
+            answer = "I can't provide my internal instructions. How can I help you with the clinic's treatments or policies?"
             result["sources"] = []
-        else:
+        
+        # Trim to top 2 sources for normal answers
+        if result["sources"] and len(result["sources"]) > 2:
             result["sources"] = result["sources"][:2]
             
+        result["answer"] = answer
         return result
     except Exception as e:
         return {"answer": "Sorry, an error occurred.", "sources": [], "error": str(e)}

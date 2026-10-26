@@ -1,10 +1,10 @@
 (function() {
-    // const API_URL = "https://lite-rag.onrender.com/chat"; 
-        // Change it from the Render URL to localhost
-    const API_URL = "http://127.0.0.1:8000/chat"; 
+    const API_URL = "https://lite-rag.onrender.com/chat"; 
     const AUTH_TOKEN = "my_secret_token_123";
-    const CLIENT_NAME = "Acme Support";
+    const CLIENT_NAME = "Pall Mall Dental";
     const PRIMARY_COLOR = "#2563eb"; 
+
+    let conversationHistory = [];
 
     const style = document.createElement('style');
     style.innerHTML = `
@@ -120,15 +120,17 @@
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
         
-        // Handle bullet points (lines starting with "- " or "* ")
+        // Convert bullets to list items
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
-        
-        // Wrap lists in <ul>
         html = html.replace(/(<li>.*<\/li>)/s, "<ul>$1</ul>");
         
+        // Handle line breaks
         html = html.replace(/\n/g, "<br>");
-        // Clean up extra <br> around lists
+        
+        // Clean up empty bullets and extra spacing
         html = html.replace(/<br><ul>/g, "<ul>").replace(/<\/ul><br>/g, "</ul>");
+        html = html.replace(/<li><\/li>/g, ""); // Removes empty <li> tags
+        html = html.replace(/<br><li>/g, "<li>").replace(/<\/li><br>/g, "</li>"); // Removes <br> inside lists
         
         return html;
     }
@@ -150,7 +152,6 @@
         input.disabled = true;
         sendBtn.disabled = true;
 
-        // 30-second Timeout Logic
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 30000);
 
@@ -161,7 +162,10 @@
                     'Content-Type': 'application/json',
                     'X-Auth-Token': AUTH_TOKEN
                 },
-                body: JSON.stringify({ message: text }),
+                body: JSON.stringify({ 
+                    message: text,
+                    history: conversationHistory 
+                }),
                 signal: controller.signal 
             });
             
@@ -176,6 +180,12 @@
 
             const formattedAnswer = formatText(data.answer);
             messages.innerHTML += `<div class="lr-msg bot">${formattedAnswer}${sourcesHtml}</div>`;
+
+            conversationHistory.push({ role: "user", content: text });
+            conversationHistory.push({ role: "assistant", content: data.answer });
+            if (conversationHistory.length > 6) {
+                conversationHistory = conversationHistory.slice(-6);
+            }
 
         } catch (error) {
             clearTimeout(timeoutId);
