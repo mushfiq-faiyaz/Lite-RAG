@@ -50,7 +50,8 @@ def get_context(question: str, history: list):
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
     
-    if not chunks or not results["distances"] or results["distances"][0][0] > 1.8:
+    # FIXED: Increased from 1.8 to 2.5
+    if not chunks or not results["distances"] or results["distances"][0][0] > 2.5:
         return None, [], search_query
 
     context_text = ""
@@ -93,7 +94,6 @@ def ask_bot(question: str, history: list = None):
 def stream_bot(question: str, history: list = None):
     question_lower = question.lower()
     
-    # --- HARDCODED GUARDS (Yields whole response at once) ---
     if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]):
         yield {"type": "sources", "data": []}
         yield {"type": "token", "data": LOCATION_MSG}
@@ -112,7 +112,6 @@ def stream_bot(question: str, history: list = None):
         yield {"type": "token", "data": "This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150."}
         return
 
-    # --- RAG RETRIEVAL ---
     context_text, sources, search_query = get_context(question, history)
     if not context_text:
         yield {"type": "sources", "data": []}

@@ -2,7 +2,7 @@
     // ==========================================
     // CONFIGURATION
     // ==========================================
-    const API_URL = "https://lite-rag.onrender.com/"; // Change to your Render URL when deploying
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // FIXED: Added /chat/stream
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
     const PRIMARY_COLOR = "#2563eb"; 
@@ -166,7 +166,7 @@
             #lr-chat-window {
                 width: calc(100vw - 24px);
                 right: 12px;
-                bottom: 75px; /* Slightly lower since button is smaller */
+                bottom: 75px;
                 height: calc(100dvh - 100px);
                 max-height: none;
                 border-radius: 16px;
@@ -321,7 +321,6 @@
         let textQueue = []; 
         let isTyping = false;
         
-        // This prevents the race condition!
         let streamComplete = false; 
 
         function typeWriter() {
@@ -362,7 +361,7 @@
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) {
-                    streamComplete = true; // Stream is officially finished
+                    streamComplete = true;
                     break;
                 }
                 
@@ -392,7 +391,6 @@
             }
 
             const waitForTyping = setInterval(() => {
-                // Only finalize if the stream is COMPLETE and text queue is empty
                 if (streamComplete && !isTyping && textQueue.length === 0) {
                     clearInterval(waitForTyping);
                     
