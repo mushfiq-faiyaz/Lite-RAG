@@ -102,7 +102,7 @@
         /* Tighter iMessage Style Bubbles */
         .lr-msg { 
             max-width: 85%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; 
-            word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; white-space: pre-wrap; /* FIXED: Preserves spaces */
+            word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; white-space: pre-wrap; 
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
@@ -304,6 +304,11 @@
                 if (currentSources.length > 0) {
                     sourcesDiv.innerHTML = `<strong>Sources:</strong><br>${currentSources.join("<br>")}`;
                     sourcesDiv.style.display = 'block';
+                    
+                    // FIXED: Force scroll to bottom AFTER sources appear so they don't get cut off
+                    setTimeout(() => {
+                        messages.scrollTop = messages.scrollHeight;
+                    }, 50);
                 }
                 return;
             }
@@ -372,6 +377,9 @@
                     
                     input.disabled = false;
                     sendBtn.disabled = false;
+                    
+                    // Final scroll check
+                    messages.scrollTop = messages.scrollHeight;
                 }
             }, 100);
 
