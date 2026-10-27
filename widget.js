@@ -14,116 +14,139 @@
 
     const iconChat = `<svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
     const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
+    const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
 
     const style = document.createElement('style');
     style.innerHTML = `
-        #lr-widget-container * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        /* MacOS Typography */
+        #lr-widget-container * { 
+            box-sizing: border-box; 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
+            -webkit-font-smoothing: antialiased;
+        }
         
-        /* Premium Chat Button */
+        /* Premium Floating Action Button */
         #lr-chat-btn {
-            position: fixed; bottom: 24px; right: 24px; width: 60px; height: 60px;
+            position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px;
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: none; cursor: pointer;
-            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3); display: flex; align-items: center; justify-content: center;
-            transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s; 
+            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3), inset 0 -2px 4px rgba(0,0,0,0.1); 
+            display: flex; align-items: center; justify-content: center;
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s; 
             z-index: 999999;
         }
-        #lr-chat-btn:hover { transform: scale(1.05) translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.4); }
-        #lr-chat-btn svg { width: 28px; height: 28px; transition: transform 0.2s; }
+        #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.4); }
+        #lr-chat-btn svg { width: 24px; height: 24px; transition: transform 0.3s ease; }
         #lr-chat-btn.lr-active svg { transform: rotate(90deg); }
 
-        /* Premium Chat Window */
+        /* MacOS Frosted Glass Chat Window */
         #lr-chat-window {
-            position: fixed; bottom: 95px; right: 24px; width: 380px; height: 600px;
-            max-height: calc(100vh - 120px); background: #ffffff; border-radius: 18px; 
-            box-shadow: 0 12px 48px rgba(0,0,0,0.15), 0 4px 12px rgba(0,0,0,0.08);
-            display: none; flex-direction: column; overflow: hidden; border: 1px solid rgba(0,0,0,0.05);
+            position: fixed; bottom: 90px; right: 24px; width: 370px; height: 580px;
+            max-height: calc(100vh - 110px); 
+            background: rgba(255, 255, 255, 0.95); 
+            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+            border-radius: 18px; 
+            box-shadow: 0 24px 48px -12px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05);
+            display: none; flex-direction: column; overflow: hidden; 
             z-index: 999999; transform-origin: bottom right;
         }
         
-        #lr-chat-window.lr-open { display: flex; animation: lr-popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        #lr-chat-window.lr-open { display: flex; animation: lr-popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
         @keyframes lr-popIn { 
-            0% { opacity: 0; transform: scale(0.95) translateY(15px); } 
+            0% { opacity: 0; transform: scale(0.92) translateY(20px); } 
             100% { opacity: 1; transform: scale(1) translateY(0); } 
         }
 
-        /* Header */
+        /* Solid Blue Header */
         #lr-header {
-            background: ${PRIMARY_COLOR}; color: white; padding: 18px 20px; font-weight: 600;
-            display: flex; justify-content: space-between; align-items: center; font-size: 16px;
-            border-bottom: 1px solid rgba(0,0,0,0.1); box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            background: ${PRIMARY_COLOR}; color: white; padding: 14px 16px; font-weight: 600;
+            display: flex; justify-content: space-between; align-items: center; font-size: 15px;
+            border-bottom: none;
         }
-        #lr-close { background: none; border: none; color: white; font-size: 24px; cursor: pointer; opacity: 0.8; transition: opacity 0.2s; }
-        #lr-close:hover { opacity: 1; }
+        #lr-close { background: rgba(255,255,255,0.2); border: none; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+        #lr-close:hover { background: rgba(255,255,255,0.3); }
 
         /* Legal Overlay */
         #lr-legal-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255, 255, 255, 0.98); display: flex; flex-direction: column; align-items: center; justify-content: center;
-            padding: 30px; text-align: center; z-index: 10; backdrop-filter: blur(4px);
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); 
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 24px; text-align: center; z-index: 10;
         }
         #lr-legal-overlay.hidden { display: none; }
-        .lr-legal-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; color: #1f2937; }
-        .lr-legal-text { font-size: 13px; color: #4b5563; margin-bottom: 24px; line-height: 1.6; }
+        .lr-legal-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; color: #1d1d1f; }
+        .lr-legal-text { font-size: 13px; color: #86868b; margin-bottom: 20px; line-height: 1.5; }
         
         .lr-demo-warning {
-            font-size: 11px; color: #b45309; background: #fef3c7; padding: 8px 12px; 
-            border-radius: 6px; margin-bottom: 16px; font-weight: 600; display: none; width: 100%;
+            font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; 
+            border-radius: 6px; margin-bottom: 12px; font-weight: 600; display: none; width: 100%;
         }
         
         #lr-agree-btn {
-            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 14px 20px;
-            border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; width: 100%; margin-bottom: 16px;
+            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 20px;
+            border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 12px;
             transition: background 0.2s;
         }
         #lr-agree-btn:hover { filter: brightness(0.9); }
         
-        .lr-terms-link { font-size: 12px; color: #6b7280; }
-        .lr-terms-link a { color: #6b7280; text-decoration: underline; }
+        .lr-terms-link { font-size: 11px; color: #86868b; }
+        .lr-terms-link a { color: #86868b; text-decoration: underline; }
 
         /* Messages Area */
         #lr-messages {
-            flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #f9fafb;
-            scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; 
+            scrollbar-width: thin; scrollbar-color: #d1d1d6 transparent;
         }
         #lr-messages::-webkit-scrollbar { width: 6px; }
-        #lr-messages::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+        #lr-messages::-webkit-scrollbar-thumb { background-color: #d1d1d6; border-radius: 10px; }
 
-        /* Message Bubbles */
-        .lr-msg { max-width: 88%; padding: 12px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.5; word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; }
+        /* Tighter iMessage Style Bubbles */
+        .lr-msg { max-width: 85%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
         .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2); }
-        .lr-msg.bot { background: white; color: #1f2937; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #e5e7eb; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .lr-msg.bot { background: #e9e9eb; color: #1d1d1f; align-self: flex-start; border-bottom-left-radius: 4px; border: none; }
         
-        .lr-msg.bot ul { margin: 8px 0; padding-left: 20px; }
-        .lr-msg.bot li { margin-bottom: 6px; }
+        .lr-msg.bot ul { margin: 4px 0; padding-left: 16px; }
+        .lr-msg.bot li { margin-bottom: 2px; }
 
-        .lr-sources { font-size: 11.5px; color: #6b7280; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e5e7eb; }
-        .lr-sources strong { color: #4b5563; }
+        .lr-sources { font-size: 11px; color: #86868b; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,0.08); }
+        .lr-sources strong { color: #1d1d1f; }
 
-        /* Input Area */
-        #lr-input-area { padding: 16px; background: white; border-top: 1px solid #e5e7eb; display: flex; gap: 10px; }
-        #lr-input { flex: 1; padding: 12px 18px; border: 1px solid #d1d5db; border-radius: 24px; outline: none; font-size: 15px; transition: border 0.2s; background: #f9fafb; color: #1f2937; }
-        #lr-input:focus { border-color: ${PRIMARY_COLOR}; background: white; }
-        #lr-send { background: ${PRIMARY_COLOR}; color: white; border: none; border-radius: 24px; padding: 0 20px; cursor: pointer; font-weight: 600; transition: transform 0.1s, filter 0.2s; display: flex; align-items: center; justify-content: center; }
+        /* MacOS Input Area */
+        #lr-input-area { padding: 12px; background: rgba(255, 255, 255, 0.8); border-top: 1px solid rgba(0,0,0,0.06); display: flex; align-items: center; gap: 8px; }
+        #lr-input { 
+            flex: 1; padding: 8px 12px; border: 1px solid rgba(0,0,0,0.1); border-radius: 20px; outline: none; 
+            font-size: 13.5px; transition: all 0.2s; background: #f2f2f7; color: #1d1d1f; height: 34px;
+        }
+        #lr-input:focus { background: white; border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+        
+        /* Circular Send Button */
+        #lr-send { 
+            background: ${PRIMARY_COLOR}; color: white; border: none; border-radius: 50%; 
+            width: 34px; height: 34px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            transition: transform 0.1s, filter 0.2s, opacity 0.2s; flex-shrink: 0;
+        }
         #lr-send:hover { filter: brightness(0.9); }
-        #lr-send:active { transform: scale(0.96); }
-        #lr-send:disabled { opacity: 0.5; cursor: not-allowed; }
+        #lr-send:active { transform: scale(0.92); }
+        #lr-send:disabled { opacity: 0.4; cursor: not-allowed; background: #86868b; }
 
-        /* Modern 3-Dot Typing Indicator */
-        .lr-typing { display: flex; gap: 5px; padding: 16px; background: white; border-radius: 18px; border: 1px solid #e5e7eb; align-self: flex-start; align-items: center; height: 48px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
-        .lr-typing span { width: 6px; height: 6px; background: #9ca3af; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
+        /* MICROSCOPIC 3-Dot Typing Indicator */
+        .lr-typing { 
+            display: inline-flex; gap: 3px; padding: 0; background: transparent; 
+            align-items: center; height: 16px; vertical-align: middle; margin: 4px 0;
+        }
+        .lr-typing span { width: 4px; height: 4px; background: #86868b; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
         .lr-typing span:nth-child(1) { animation-delay: -0.32s; }
         .lr-typing span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
         /* Footer Branding */
         #lr-branding {
-            text-align: center; font-size: 11px; color: #9ca3af; padding: 10px; background: white;
-            border-top: 1px solid #f3f4f6; letter-spacing: 0.3px; line-height: 1.5;
+            text-align: center; font-size: 10px; color: #86868b; padding: 8px; background: rgba(255, 255, 255, 0.8);
+            border-top: 1px solid rgba(0,0,0,0.04); letter-spacing: 0.3px; line-height: 1.4;
         }
         .lr-brand-text {
-            font-weight: 700; color: ${PRIMARY_COLOR}; display: inline-block;
+            font-weight: 600; color: ${PRIMARY_COLOR}; display: inline-block;
             animation: lr-pulse-glow 2.5s infinite; cursor: pointer; text-decoration: none;
         }
         @keyframes lr-pulse-glow {
@@ -163,7 +186,7 @@
             </div>
             <div id="lr-input-area">
                 <input type="text" id="lr-input" placeholder="Type your message...">
-                <button id="lr-send">Send</button>
+                <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             
             <div id="lr-branding">
@@ -200,7 +223,7 @@
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
-        if (window.innerWidth > 768) input.focus(); // Desktop only focus
+        if (window.innerWidth > 768) input.focus(); 
     }
 
     function closeChat() {
@@ -250,7 +273,16 @@
 
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot';
-        botDiv.innerHTML = '<div class="lr-typing"><span></span><span></span><span></span></div>';
+        
+        const textSpan = document.createElement('span');
+        textSpan.innerHTML = '<div class="lr-typing"><span></span><span></span><span></span></div>';
+        
+        const sourcesDiv = document.createElement('div');
+        sourcesDiv.className = 'lr-sources';
+        sourcesDiv.style.display = 'none';
+
+        botDiv.appendChild(textSpan);
+        botDiv.appendChild(sourcesDiv);
         messages.appendChild(botDiv);
         messages.scrollTop = messages.scrollHeight;
 
@@ -267,14 +299,15 @@
             if (textQueue.length === 0) {
                 isTyping = false;
                 if (currentSources.length > 0) {
-                    botDiv.innerHTML += `<div class="lr-sources"><strong>Sources:</strong><br>${currentSources.join("<br>")}</div>`;
+                    sourcesDiv.innerHTML = `<strong>Sources:</strong><br>${currentSources.join("<br>")}`;
+                    sourcesDiv.style.display = 'block';
                 }
                 return;
             }
             isTyping = true;
             const char = textQueue.shift();
             accumulatedText += char;
-            botDiv.innerHTML = formatText(accumulatedText);
+            textSpan.innerHTML = formatText(accumulatedText); 
             messages.scrollTop = messages.scrollHeight;
             setTimeout(typeWriter, 15);
         }
@@ -311,7 +344,7 @@
                         currentSources = event.data;
                     } else if (event.type === "token") {
                         if (isFirstChunk) {
-                            botDiv.innerHTML = ""; 
+                            textSpan.innerHTML = ""; 
                             isFirstChunk = false;
                         }
                         for (let i = 0; i < event.data.length; i++) {
@@ -325,18 +358,23 @@
             const waitForTyping = setInterval(() => {
                 if (!isTyping && textQueue.length === 0) {
                     clearInterval(waitForTyping);
+                    
+                    // Fallback if the AI hallucinated and sent NO text
+                    if (accumulatedText.trim() === "") {
+                        textSpan.innerHTML = "I don't have that information. Please contact the clinic.";
+                    }
+
                     conversationHistory.push({ role: "user", content: text });
                     conversationHistory.push({ role: "assistant", content: accumulatedText });
                     if (conversationHistory.length > 6) conversationHistory = conversationHistory.slice(-6);
                     
                     input.disabled = false;
                     sendBtn.disabled = false;
-                    // NO input.focus() here - this fixes the mobile keyboard issue!
                 }
             }, 100);
 
         } catch (error) {
-            botDiv.innerHTML = "Sorry, I am having trouble connecting right now.";
+            textSpan.innerHTML = "Sorry, I am having trouble connecting right now.";
             input.disabled = false;
             sendBtn.disabled = false;
         }

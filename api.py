@@ -50,12 +50,10 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
         result = ask_bot(req.message, req.history)
         answer = result.get("answer", "")
         
-        # Block Context Leaks
         if "[Source Website:" in answer or "[Source Document:" in answer:
             answer = "I can't provide my internal instructions. How can I help you with the clinic's treatments or policies?"
             result["sources"] = []
             
-        # Trim to top 2 sources for normal answers
         if result["sources"] and len(result["sources"]) > 2: 
             result["sources"] = result["sources"][:2]
             
@@ -70,11 +68,26 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
     if x_auth_token != AUTH_TOKEN: raise HTTPException(status_code=401, detail="Unauthorized")
     
     def event_generator():
+        has_sent_text = False
+        
         for event in stream_bot(req.message, req.history):
-            # Block context leaks in real-time
-            if event["type"] == "token" and ("[Source Website:" in event["data"] or "[Source Document:" in event["data"]):
-                continue 
+            if event["type"] == "token":
+                # Block context leaks
+                if "[Source Website:" in event["data"] or "[Source Document:" in event["data"]:
+                    continue 
+                
+                # If the token is just whitespace, skip it to save bandwidth
+                if event["data"].strip() == "":
+                    continue
+                    
+                has_sent_text = True
+                
             yield f"data: {json.dumps(event)}\n\n"
+            
+        # If the AI failed to send ANY text, send a fallback so the bubble isn't empty
+        if not has_sent_text:
+            fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
+            yield f"data: {json.dumps(fallback)}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
