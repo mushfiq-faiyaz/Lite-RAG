@@ -2,7 +2,7 @@
     // ==========================================
     // CONFIGURATION
     // ==========================================
-    const API_URL = "http://127.0.0.1:8000/chat/stream"; // Change to your Render URL when deploying
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // Change to your Render URL when deploying
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
     const PRIMARY_COLOR = "#2563eb"; 
