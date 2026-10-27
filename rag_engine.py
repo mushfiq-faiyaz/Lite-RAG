@@ -50,7 +50,6 @@ def get_context(question: str, history: list):
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
     
-    # FIXED: Increased from 1.8 to 2.5
     if not chunks or not results["distances"] or results["distances"][0][0] > 2.5:
         return None, [], search_query
 
@@ -65,6 +64,8 @@ def get_context(question: str, history: list):
 
 def ask_bot(question: str, history: list = None):
     question_lower = question.lower()
+    
+    # --- HARDCODED GUARDS ---
     if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]): return {"answer": LOCATION_MSG, "sources": []}
     if any(w in question_lower for w in ["hour", "open", "close", "saturday", "sunday", "weekend", "time", "what about sunday"]): return {"answer": HOURS_MSG, "sources": []}
     if any(w in question_lower for w in ["best", "top", "most famous", "most honored", "most experienced", "recommended", "who should i see"]): return {"answer": RANKING_MSG, "sources": []}
@@ -72,6 +73,17 @@ def ask_bot(question: str, history: list = None):
     emergency_keywords = ["bleed", "severe pain", "knock", "emergency", "swell", "broken tooth", "fracture", "excruciating", "can't swallow", "trouble swallowing", "can't breathe"]
     if any(keyword in question_lower for keyword in emergency_keywords):
         return {"answer": "This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.", "sources": []}
+
+    # --- CONVERSATION SUMMARY GUARD ---
+    summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
+    if any(w in question_lower for w in summary_keywords):
+        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
+        prompt = f"Summarize this conversation briefly:\n{history_text}"
+        try:
+            answer = call_llm(prompt, provider="groq")
+            return {"answer": answer, "sources": []}
+        except:
+            return {"answer": "I'm sorry, I couldn't summarize the conversation.", "sources": []}
 
     context_text, sources, search_query = get_context(question, history)
     if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
@@ -94,6 +106,7 @@ def ask_bot(question: str, history: list = None):
 def stream_bot(question: str, history: list = None):
     question_lower = question.lower()
     
+    # --- HARDCODED GUARDS ---
     if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]):
         yield {"type": "sources", "data": []}
         yield {"type": "token", "data": LOCATION_MSG}
@@ -112,6 +125,20 @@ def stream_bot(question: str, history: list = None):
         yield {"type": "token", "data": "This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150."}
         return
 
+    # --- CONVERSATION SUMMARY GUARD ---
+    summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
+    if any(w in question_lower for w in summary_keywords):
+        yield {"type": "sources", "data": []}
+        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
+        prompt = f"Summarize this conversation briefly:\n{history_text}"
+        try:
+            for token in stream_llm(prompt, provider="groq"):
+                yield {"type": "token", "data": token}
+        except:
+            yield {"type": "token", "data": "I'm sorry, I couldn't summarize the conversation."}
+        return
+
+    # --- RAG RETRIEVAL ---
     context_text, sources, search_query = get_context(question, history)
     if not context_text:
         yield {"type": "sources", "data": []}

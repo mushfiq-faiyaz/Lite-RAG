@@ -2,13 +2,16 @@
     // ==========================================
     // CONFIGURATION
     // ==========================================
-    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // FIXED: Added /chat/stream
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // Your Render URL
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
     const PRIMARY_COLOR = "#2563eb"; 
     
     const IS_DEMO = true; 
     const TERMS_URL = "https://your-terms-link.com"; 
+    
+    // Add your booking/enquiry links here
+    const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
 
     let conversationHistory = [];
 
@@ -25,7 +28,7 @@
             -webkit-font-smoothing: antialiased;
         }
         
-        /* Premium Floating Action Button (SMALLER) */
+        /* Premium Floating Action Button */
         #lr-chat-btn {
             position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: none; cursor: pointer;
@@ -40,7 +43,7 @@
 
         /* MacOS Frosted Glass Chat Window */
         #lr-chat-window {
-            position: fixed; bottom: 80px; right: 24px; width: 370px; height: 580px;
+            position: fixed; bottom: 80px; right: 24px; width: 380px; height: 600px;
             max-height: calc(100vh - 110px); 
             background: rgba(255, 255, 255, 0.95); 
             backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
@@ -51,16 +54,12 @@
         }
         
         #lr-chat-window.lr-open { display: flex; animation: lr-popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-        @keyframes lr-popIn { 
-            0% { opacity: 0; transform: scale(0.92) translateY(20px); } 
-            100% { opacity: 1; transform: scale(1) translateY(0); } 
-        }
+        @keyframes lr-popIn { 0% { opacity: 0; transform: scale(0.92) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
 
         /* Solid Blue Header */
         #lr-header {
             background: ${PRIMARY_COLOR}; color: white; padding: 14px 16px; font-weight: 600;
             display: flex; justify-content: space-between; align-items: center; font-size: 15px;
-            border-bottom: none;
         }
         #lr-close { background: rgba(255,255,255,0.2); border: none; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; cursor: pointer; transition: all 0.2s; }
         #lr-close:hover { background: rgba(255,255,255,0.3); }
@@ -84,10 +83,7 @@
         #lr-agree-btn {
             background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 20px;
             border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 12px;
-            transition: background 0.2s;
         }
-        #lr-agree-btn:hover { filter: brightness(0.9); }
-        
         .lr-terms-link { font-size: 11px; color: #86868b; }
         .lr-terms-link a { color: #86868b; text-decoration: underline; }
 
@@ -99,84 +95,73 @@
         #lr-messages::-webkit-scrollbar { width: 6px; }
         #lr-messages::-webkit-scrollbar-thumb { background-color: #d1d1d6; border-radius: 10px; }
 
-        /* Tighter iMessage Style Bubbles */
+        /* Tighter iMessage Style Bubbles (FIXED WIDTH) */
         .lr-msg { 
-            max-width: 85%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; 
+            max-width: 88%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; 
             word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; white-space: pre-wrap; 
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
-        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2); }
-        .lr-msg.bot { background: #e9e9eb; color: #1d1d1f; align-self: flex-start; border-bottom-left-radius: 4px; border: none; }
+        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .lr-msg.bot { background: #e9e9eb; color: #1d1d1f; align-self: flex-start; border-bottom-left-radius: 4px; }
         
         .lr-msg.bot ul { margin: 4px 0; padding-left: 16px; }
-        .lr-msg.bot li { margin-bottom: 2px; }
+        .lr-msg.bot li { margin-bottom: 4px; }
 
         .lr-sources { font-size: 11px; color: #86868b; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,0.08); }
         .lr-sources strong { color: #1d1d1f; }
 
+        /* ACTION BUTTONS (The missing premium feel) */
+        #lr-action-buttons {
+            display: flex; gap: 8px; padding: 8px 12px 0 12px; background: rgba(255, 255, 255, 0.8);
+        }
+        .lr-action-btn {
+            flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600;
+            text-decoration: none; transition: background 0.2s;
+        }
+        .lr-btn-enquiry { background: #f2f2f7; color: #1d1d1f; border: 1px solid #d1d1d6; }
+        .lr-btn-enquiry:hover { background: #e5e5ea; }
+        .lr-btn-book { background: ${PRIMARY_COLOR}; color: white; border: none; }
+        .lr-btn-book:hover { filter: brightness(0.9); }
+
         /* MacOS Input Area */
-        #lr-input-area { padding: 12px; background: rgba(255, 255, 255, 0.8); border-top: 1px solid rgba(0,0,0,0.06); display: flex; align-items: center; gap: 8px; }
+        #lr-input-area { padding: 12px; background: rgba(255, 255, 255, 0.8); display: flex; align-items: center; gap: 8px; }
         #lr-input { 
             flex: 1; padding: 8px 12px; border: 1px solid rgba(0,0,0,0.1); border-radius: 20px; outline: none; 
             font-size: 13.5px; transition: all 0.2s; background: #f2f2f7; color: #1d1d1f; height: 34px;
         }
         #lr-input:focus { background: white; border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
         
-        /* Circular Send Button */
         #lr-send { 
             background: ${PRIMARY_COLOR}; color: white; border: none; border-radius: 50%; 
             width: 34px; height: 34px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
-            transition: transform 0.1s, filter 0.2s, opacity 0.2s; flex-shrink: 0;
+            transition: transform 0.1s, opacity 0.2s; flex-shrink: 0;
         }
-        #lr-send:hover { filter: brightness(0.9); }
         #lr-send:active { transform: scale(0.92); }
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; background: #86868b; }
 
         /* MICROSCOPIC 3-Dot Typing Indicator */
-        .lr-typing { 
-            display: inline-flex; gap: 3px; padding: 0; background: transparent; 
-            align-items: center; height: 16px; vertical-align: middle; margin: 4px 0;
-        }
+        .lr-typing { display: inline-flex; gap: 3px; align-items: center; height: 16px; margin: 4px 0; }
         .lr-typing span { width: 4px; height: 4px; background: #86868b; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
         .lr-typing span:nth-child(1) { animation-delay: -0.32s; }
         .lr-typing span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* Footer Branding & Disclaimers */
+        /* Footer Branding */
         #lr-branding {
             text-align: center; font-size: 10px; color: #86868b; padding: 8px; background: rgba(255, 255, 255, 0.8);
             border-top: 1px solid rgba(0,0,0,0.04); letter-spacing: 0.3px; line-height: 1.4;
         }
-        .lr-warning-text {
-            color: #d97706; font-weight: 600; display: block; margin-bottom: 2px;
-        }
-        .lr-brand-text {
-            font-weight: 600; color: ${PRIMARY_COLOR}; display: inline-block;
-            animation: lr-pulse-glow 2.5s infinite; cursor: pointer; text-decoration: none;
-        }
-        @keyframes lr-pulse-glow {
-            0% { transform: scale(1); text-shadow: 0 0 0 rgba(37, 99, 235, 0); }
-            50% { transform: scale(1.05); text-shadow: 0 0 10px rgba(37, 99, 235, 0.3); }
-            100% { transform: scale(1); text-shadow: 0 0 0 rgba(37, 99, 235, 0); }
-        }
+        .lr-warning-text { color: #d97706; font-weight: 600; display: block; margin-bottom: 2px; }
+        .lr-brand-text { font-weight: 600; color: ${PRIMARY_COLOR}; text-decoration: none; }
 
         /* MOBILE RESPONSIVENESS FIXES */
         @media (max-width: 480px) {
-            #lr-chat-window {
-                width: calc(100vw - 24px);
-                right: 12px;
-                bottom: 75px;
-                height: calc(100dvh - 100px);
-                max-height: none;
-                border-radius: 16px;
-            }
-            #lr-chat-btn {
-                width: 44px; height: 44px;
-                bottom: 16px; right: 16px;
-            }
+            #lr-chat-window { width: calc(100vw - 24px); right: 12px; bottom: 75px; height: calc(100dvh - 100px); max-height: none; border-radius: 16px; }
+            #lr-chat-btn { width: 44px; height: 44px; bottom: 16px; right: 16px; }
             #lr-chat-btn svg { width: 18px; height: 18px; }
             #lr-input { font-size: 16px; }
+            .lr-msg { max-width: 92%; } /* Wider bubbles on mobile */
         }
     `;
     document.head.appendChild(style);
@@ -208,12 +193,18 @@
             <div id="lr-messages">
                 <div class="lr-msg bot">Hi! How can I help you today?</div>
             </div>
+            
+            <!-- NEW ACTION BUTTONS -->
+            <div id="lr-action-buttons">
+                <a href="mailto:info@pallmalldental.co.uk" target="_blank" class="lr-action-btn lr-btn-enquiry">Submit Enquiry</a>
+                <a href="${BOOKING_URL}" target="_blank" class="lr-action-btn lr-btn-book">Book Appointment</a>
+            </div>
+
             <div id="lr-input-area">
                 <input type="text" id="lr-input" placeholder="Type your message...">
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             
-            <!-- UPDATED FOOTER WITH WARNING -->
             <div id="lr-branding">
                 <span class="lr-warning-text">⚠️ Always confirm prices & details with the clinic.</span>
                 AI assistant, not medical advice. Emergency? Call 999.<br>
@@ -320,7 +311,6 @@
         let isFirstChunk = true;
         let textQueue = []; 
         let isTyping = false;
-        
         let streamComplete = false; 
 
         function typeWriter() {
@@ -404,7 +394,6 @@
                     
                     input.disabled = false;
                     sendBtn.disabled = false;
-                    
                     messages.scrollTop = messages.scrollHeight;
                 }
             }, 100);
