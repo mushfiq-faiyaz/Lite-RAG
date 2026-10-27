@@ -15,7 +15,7 @@ def scrape_website(start_url):
     visited = set()
     queue = [start_url]
     base_domain = urlparse(start_url).netloc
-    all_text = ""
+    scraped_pages = []
     max_pages = 40
 
     while queue and len(visited) < max_pages:
@@ -32,7 +32,8 @@ def scrape_website(start_url):
                 element.decompose()
                 
             text = soup.get_text(separator='\n')
-            all_text += f"\n[Source Website: {url}]\n{text}\n"
+            if text.strip():
+                scraped_pages.append((url, text)) # FIXED: Save specific URL with its text
             
             for a_tag in soup.find_all('a', href=True):
                 link = urljoin(url, a_tag['href'])
@@ -43,7 +44,7 @@ def scrape_website(start_url):
             print(f"   Failed to crawl {url}: {e}")
             
     print(f"   ✅ Crawled {len(visited)} pages.")
-    return all_text
+    return scraped_pages
 
 def chunk_text(text, max_chars=600):
     text = re.sub(r'\n+', '\n', text)
@@ -85,17 +86,17 @@ def build_knowledge_base():
     if TARGET_URLS:
         print("2. Scraping websites...")
         for url in TARGET_URLS:
-            text = scrape_website(url)
-            if not text: continue
+            scraped_pages = scrape_website(url)
             
-            for chunk in chunk_text(text, max_chars=600):
-                if len(chunk.strip()) < 50: continue
-                
-                enriched_chunk = f"[Source Website: {url}]\n{chunk}"
-                documents.append(enriched_chunk)
-                metadatas.append({"source": url, "page": "Web"})
-                ids.append(f"web_{chunk_id}")
-                chunk_id += 1
+            for page_url, text in scraped_pages:
+                for chunk in chunk_text(text, max_chars=600):
+                    if len(chunk.strip()) < 50: continue
+                    
+                    enriched_chunk = f"[Source Website: {page_url}]\n{chunk}"
+                    documents.append(enriched_chunk)
+                    metadatas.append({"source": page_url, "page": "Web"}) # FIXED: Uses specific page URL
+                    ids.append(f"web_{chunk_id}")
+                    chunk_id += 1
         print(f"   ✅ Added website data.")
 
     if os.path.exists(DOCS_DIR):

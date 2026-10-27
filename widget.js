@@ -5,163 +5,164 @@
     const API_URL = "https://lite-rag.onrender.com/chat/stream"; // Your Render URL
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
-    const PRIMARY_COLOR = "#2563eb"; 
+    
+    const PRIMARY_COLOR = "#1A1A1A"; 
+    const ACCENT_COLOR = "#C0A060"; 
     
     const IS_DEMO = true; 
     const TERMS_URL = "https://your-terms-link.com"; 
-    
-    // Add your booking/enquiry links here
     const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
+    const CLINIC_EMAIL = "info@pallmalldental.co.uk";
 
+    let chatLog = []; 
     let conversationHistory = [];
 
-    const iconChat = `<svg viewBox="0 0 24 24" fill="white"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
-    const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-    const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
+    const iconChat = `<svg viewBox="0 0 24 24" fill="${ACCENT_COLOR}" style="width:24px; height:24px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
+    const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.5" stroke-linecap="round" style="width:20px; height:20px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
+    const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
+    const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
+    const botAvatar = `<div style="width:24px; height:24px; background:${ACCENT_COLOR}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; flex-shrink:0;">P</div>`;
 
     const style = document.createElement('style');
     style.innerHTML = `
-        /* MacOS Typography */
-        #lr-widget-container * { 
-            box-sizing: border-box; 
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
-            -webkit-font-smoothing: antialiased;
-        }
+        #lr-widget-container * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
         
-        /* Premium Floating Action Button */
         #lr-chat-btn {
-            position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
-            background: ${PRIMARY_COLOR}; border-radius: 50%; border: none; cursor: pointer;
-            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3), inset 0 -2px 4px rgba(0,0,0,0.1); 
-            display: flex; align-items: center; justify-content: center;
-            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s; 
-            z-index: 999999;
+            position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px;
+            background: ${PRIMARY_COLOR}; border-radius: 50%; border: 2px solid ${ACCENT_COLOR}; cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
+            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); z-index: 999999;
         }
-        #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.4); }
-        #lr-chat-btn svg { width: 20px; height: 20px; transition: transform 0.3s ease; }
+        #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); }
+        #lr-chat-btn svg { transition: transform 0.3s ease; }
         #lr-chat-btn.lr-active svg { transform: rotate(90deg); }
 
-        /* MacOS Frosted Glass Chat Window */
         #lr-chat-window {
             position: fixed; bottom: 80px; right: 24px; width: 380px; height: 600px;
-            max-height: calc(100vh - 110px); 
-            background: rgba(255, 255, 255, 0.95); 
-            backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-            border-radius: 18px; 
-            box-shadow: 0 24px 48px -12px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05);
-            display: none; flex-direction: column; overflow: hidden; 
-            z-index: 999999; transform-origin: bottom right;
+            max-height: calc(100vh - 110px); background: rgba(255, 255, 255, 0.98); 
+            backdrop-filter: blur(24px); border-radius: 18px; 
+            box-shadow: 0 24px 48px -12px rgba(0,0,0,0.25);
+            display: none; flex-direction: column; overflow: hidden; z-index: 999999;
         }
         
         #lr-chat-window.lr-open { display: flex; animation: lr-popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
         @keyframes lr-popIn { 0% { opacity: 0; transform: scale(0.92) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
 
-        /* Solid Blue Header */
         #lr-header {
-            background: ${PRIMARY_COLOR}; color: white; padding: 14px 16px; font-weight: 600;
+            background: ${PRIMARY_COLOR}; color: ${ACCENT_COLOR}; padding: 14px 16px; font-weight: 600;
             display: flex; justify-content: space-between; align-items: center; font-size: 15px;
+            border-bottom: 2px solid ${ACCENT_COLOR};
         }
-        #lr-close { background: rgba(255,255,255,0.2); border: none; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; cursor: pointer; transition: all 0.2s; }
-        #lr-close:hover { background: rgba(255,255,255,0.3); }
+        
+        .lr-header-actions { display: flex; gap: 12px; align-items: center; }
+        #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+        #lr-reset:hover, #lr-close:hover { opacity: 0.7; }
 
-        /* Legal Overlay */
         #lr-legal-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); 
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.98); display: flex; flex-direction: column; align-items: center; justify-content: center;
             padding: 24px; text-align: center; z-index: 10;
         }
         #lr-legal-overlay.hidden { display: none; }
         .lr-legal-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; color: #1d1d1f; }
-        .lr-legal-text { font-size: 13px; color: #86868b; margin-bottom: 20px; line-height: 1.5; }
-        
-        .lr-demo-warning {
-            font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; 
-            border-radius: 6px; margin-bottom: 12px; font-weight: 600; display: none; width: 100%;
-        }
-        
-        #lr-agree-btn {
-            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 20px;
-            border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 12px;
-        }
+        .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 20px; line-height: 1.5; }
+        .lr-demo-warning { font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; display: none; width: 100%; }
+        #lr-agree-btn { background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 12px; }
         .lr-terms-link { font-size: 11px; color: #86868b; }
-        .lr-terms-link a { color: #86868b; text-decoration: underline; }
+        .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
 
-        /* Messages Area */
+        /* FIXED: Thin Scrollbar for Main Chat Window */
         #lr-messages {
-            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; 
-            scrollbar-width: thin; scrollbar-color: #d1d1d6 transparent;
+            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #f9f9f9;
+            scrollbar-width: thin; /* Firefox */
+            scrollbar-color: #d1d1d6 transparent; /* Firefox */
         }
-        #lr-messages::-webkit-scrollbar { width: 6px; }
+        /* Chrome/Safari/Edge */
+        #lr-messages::-webkit-scrollbar { width: 5px; }
+        #lr-messages::-webkit-scrollbar-track { background: transparent; }
         #lr-messages::-webkit-scrollbar-thumb { background-color: #d1d1d6; border-radius: 10px; }
+        #lr-messages::-webkit-scrollbar-button { display: none; }
+        
+        .lr-msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
+        .lr-msg-row.user { justify-content: flex-end; }
+        .lr-msg-row.bot { justify-content: flex-start; }
 
-        /* Tighter iMessage Style Bubbles (FIXED WIDTH) */
         .lr-msg { 
-            max-width: 88%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; 
-            word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; white-space: pre-wrap; 
+            max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; 
+            word-wrap: break-word; white-space: pre-wrap; animation: lr-msgIn 0.2s ease-out; 
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
-        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
-        .lr-msg.bot { background: #e9e9eb; color: #1d1d1f; align-self: flex-start; border-bottom-left-radius: 4px; }
+        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; border-bottom-right-radius: 4px; justify-content: flex-end; }
+        .lr-msg.bot { background: white; color: #1d1d1f; border-bottom-left-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #eaeaea; }
         
+        .lr-msg-text { flex: 1; }
         .lr-msg.bot ul { margin: 4px 0; padding-left: 16px; }
         .lr-msg.bot li { margin-bottom: 4px; }
 
-        .lr-sources { font-size: 11px; color: #86868b; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,0.08); }
-        .lr-sources strong { color: #1d1d1f; }
-
-        /* ACTION BUTTONS (The missing premium feel) */
-        #lr-action-buttons {
-            display: flex; gap: 8px; padding: 8px 12px 0 12px; background: rgba(255, 255, 255, 0.8);
+        /* FIXED: Typing indicator to look like a normal bubble */
+        .lr-msg.lr-typing-bubble { 
+            padding: 12px 16px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            width: fit-content;
         }
-        .lr-action-btn {
-            flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600;
-            text-decoration: none; transition: background 0.2s;
-        }
-        .lr-btn-enquiry { background: #f2f2f7; color: #1d1d1f; border: 1px solid #d1d1d6; }
-        .lr-btn-enquiry:hover { background: #e5e5ea; }
-        .lr-btn-book { background: ${PRIMARY_COLOR}; color: white; border: none; }
-        .lr-btn-book:hover { filter: brightness(0.9); }
-
-        /* MacOS Input Area */
-        #lr-input-area { padding: 12px; background: rgba(255, 255, 255, 0.8); display: flex; align-items: center; gap: 8px; }
-        #lr-input { 
-            flex: 1; padding: 8px 12px; border: 1px solid rgba(0,0,0,0.1); border-radius: 20px; outline: none; 
-            font-size: 13.5px; transition: all 0.2s; background: #f2f2f7; color: #1d1d1f; height: 34px;
-        }
-        #lr-input:focus { background: white; border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
-        
-        #lr-send { 
-            background: ${PRIMARY_COLOR}; color: white; border: none; border-radius: 50%; 
-            width: 34px; height: 34px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
-            transition: transform 0.1s, opacity 0.2s; flex-shrink: 0;
-        }
-        #lr-send:active { transform: scale(0.92); }
-        #lr-send:disabled { opacity: 0.4; cursor: not-allowed; background: #86868b; }
-
-        /* MICROSCOPIC 3-Dot Typing Indicator */
-        .lr-typing { display: inline-flex; gap: 3px; align-items: center; height: 16px; margin: 4px 0; }
-        .lr-typing span { width: 4px; height: 4px; background: #86868b; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
-        .lr-typing span:nth-child(1) { animation-delay: -0.32s; }
-        .lr-typing span:nth-child(2) { animation-delay: -0.16s; }
+        .lr-typing-container { display: flex; align-items: center; gap: 4px; height: 16px; }
+        .lr-typing-container span { width: 5px; height: 5px; background: #999; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
+        .lr-typing-container span:nth-child(1) { animation-delay: -0.32s; }
+        .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* Footer Branding */
-        #lr-branding {
-            text-align: center; font-size: 10px; color: #86868b; padding: 8px; background: rgba(255, 255, 255, 0.8);
-            border-top: 1px solid rgba(0,0,0,0.04); letter-spacing: 0.3px; line-height: 1.4;
-        }
-        .lr-warning-text { color: #d97706; font-weight: 600; display: block; margin-bottom: 2px; }
-        .lr-brand-text { font-weight: 600; color: ${PRIMARY_COLOR}; text-decoration: none; }
+        .lr-timestamp { font-size: 10px; color: #aaa; flex-shrink: 0; }
+        .lr-sources { width: 100%; font-size: 11px; color: #777; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ddd; }
+        .lr-sources strong { color: #333; }
 
-        /* MOBILE RESPONSIVENESS FIXES */
+        #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; }
+        .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
+        .lr-btn-enquiry { background: #f0f0f0; color: #1d1d1f; border: 1px solid #ddd; }
+        .lr-btn-enquiry:hover { background: #e0e0e0; }
+        .lr-btn-book { background: ${ACCENT_COLOR}; color: white; }
+        .lr-btn-book:hover { filter: brightness(0.9); }
+
+        #lr-input-area { 
+            padding: 8px 12px 10px 12px; background: white; 
+            display: flex; align-items: flex-end; gap: 8px;
+        }
+        
+        #lr-input { 
+            flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; 
+            outline: none; font-size: 14px; transition: all 0.2s; background: #f9f9f9; 
+            font-family: inherit; resize: none; line-height: 1.4; 
+            max-height: 120px; min-height: 40px;
+            scrollbar-width: thin;
+            scrollbar-color: #ccc transparent;
+            overflow-y: auto;
+        }
+        #lr-input:focus { background: white; border-color: ${ACCENT_COLOR}; box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.2); }
+
+        /* Thin Scrollbar for Input */
+        #lr-input::-webkit-scrollbar { width: 4px; }
+        #lr-input::-webkit-scrollbar-track { background: transparent; }
+        #lr-input::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+        #lr-input::-webkit-scrollbar-button { display: none; }
+        
+        #lr-send { 
+            background: ${ACCENT_COLOR}; color: white; border: none; border-radius: 50%; 
+            width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            flex-shrink: 0; margin-bottom: 2px;
+        }
+        #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; }
+        .lr-warning-text { color: #d97706; font-weight: 600; }
+        
         @media (max-width: 480px) {
             #lr-chat-window { width: calc(100vw - 24px); right: 12px; bottom: 75px; height: calc(100dvh - 100px); max-height: none; border-radius: 16px; }
-            #lr-chat-btn { width: 44px; height: 44px; bottom: 16px; right: 16px; }
-            #lr-chat-btn svg { width: 18px; height: 18px; }
+            #lr-chat-btn { width: 46px; height: 46px; bottom: 16px; right: 16px; }
+            .lr-msg { max-width: 88%; }
             #lr-input { font-size: 16px; }
-            .lr-msg { max-width: 92%; } /* Wider bubbles on mobile */
         }
     `;
     document.head.appendChild(style);
@@ -175,14 +176,15 @@
         <div id="lr-chat-window">
             <div id="lr-header">
                 <span>${CLIENT_NAME}</span>
-                <button id="lr-close">&times;</button>
+                <div class="lr-header-actions">
+                    <button id="lr-reset" title="Start again">${iconRefresh}</button>
+                    <button id="lr-close">${iconClose}</button>
+                </div>
             </div>
             
             <div id="lr-legal-overlay">
                 <div class="lr-legal-title">Before we start</div>
-                <div class="lr-demo-warning" id="lr-demo-warning">
-                    Unofficial demo prepared by RanFie from the clinic's public website.
-                </div>
+                <div class="lr-demo-warning" id="lr-demo-warning">Unofficial demo prepared by RanFie.</div>
                 <div class="lr-legal-text">
                     This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
                 </div>
@@ -190,25 +192,21 @@
                 <div class="lr-terms-link"><a href="${TERMS_URL}" target="_blank">Terms of Service</a></div>
             </div>
 
-            <div id="lr-messages">
-                <div class="lr-msg bot">Hi! How can I help you today?</div>
-            </div>
+            <div id="lr-messages"></div>
             
-            <!-- NEW ACTION BUTTONS -->
             <div id="lr-action-buttons">
-                <a href="mailto:info@pallmalldental.co.uk" target="_blank" class="lr-action-btn lr-btn-enquiry">Submit Enquiry</a>
+                <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Leave my details</button>
                 <a href="${BOOKING_URL}" target="_blank" class="lr-action-btn lr-btn-book">Book Appointment</a>
             </div>
 
             <div id="lr-input-area">
-                <input type="text" id="lr-input" placeholder="Type your message...">
+                <textarea id="lr-input" placeholder="Type your message..." rows="1"></textarea>
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             
             <div id="lr-branding">
-                <span class="lr-warning-text">⚠️ Always confirm prices & details with the clinic.</span>
-                AI assistant, not medical advice. Emergency? Call 999.<br>
-                Powered by <a href="https://ranfie.com" target="_blank" class="lr-brand-text">RanFie</a>
+                <span class="lr-warning-text">⚠️ Confirm prices with clinic.</span> 
+                AI assistant. Emergency? 999. Powered by RanFie.
             </div>
         </div>
     `;
@@ -217,15 +215,16 @@
     const btn = document.getElementById('lr-chat-btn');
     const win = document.getElementById('lr-chat-window');
     const closeBtn = document.getElementById('lr-close');
+    const resetBtn = document.getElementById('lr-reset');
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
     const legalOverlay = document.getElementById('lr-legal-overlay');
     const agreeBtn = document.getElementById('lr-agree-btn');
     const demoWarning = document.getElementById('lr-demo-warning');
+    const leaveDetailsBtn = document.getElementById('btn-leave-details');
 
     let isOpen = false;
-
     if (IS_DEMO) demoWarning.style.display = "block";
     if (localStorage.getItem("ranfie_agreed") === "true") legalOverlay.classList.add("hidden");
 
@@ -250,22 +249,34 @@
         btn.classList.remove('lr-active');
     }
 
-    btn.onclick = (e) => { 
-        e.stopPropagation(); 
-        if (isOpen) { closeChat(); } else { openChat(); }
-    };
-    
+    btn.onclick = (e) => { e.stopPropagation(); if (isOpen) { closeChat(); } else { openChat(); } };
     closeBtn.onclick = closeChat;
 
     document.addEventListener('click', (e) => {
-        if (isOpen && !win.contains(e.target) && !btn.contains(e.target)) {
-            closeChat();
-        }
+        if (isOpen && !win.contains(e.target) && !btn.contains(e.target)) closeChat();
     });
     win.addEventListener('click', (e) => e.stopPropagation()); 
 
-    input.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+    function resizeInput() {
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    }
+
+    input.addEventListener('input', resizeInput);
+
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault(); 
+            sendMessage();
+        }
+    });
+
     sendBtn.onclick = sendMessage;
+
+    function getTime() {
+        const d = new Date();
+        return d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+    }
 
     function formatText(text) {
         let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -276,35 +287,103 @@
         html = html.replace(/\n/g, "<br>");
         html = html.replace(/<br><ul>/g, "<ul>").replace(/<\/ul><br>/g, "</ul>");
         html = html.replace(/<li><\/li>/g, ""); 
-        html = html.replace(/<br><li>/g, "<li>").replace(/<\/li><br>/g, "</li>"); 
         return html;
     }
+
+    function renderMessage(role, text, time, sources = []) {
+        const row = document.createElement('div');
+        row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
+        
+        let innerHtml = role === 'user' ? '' : botAvatar;
+        let bubbleHtml = `<div class="lr-msg ${role}">`;
+        
+        if (role === 'bot') {
+            bubbleHtml += `<div class="lr-msg-text">${formatText(text)}</div>`;
+            if (sources && sources.length > 0) {
+                bubbleHtml += `<div class="lr-sources"><strong>Sources:</strong><br>${sources.join("<br>")}</div>`;
+            }
+        } else {
+            bubbleHtml += `<div class="lr-msg-text">${text}</div>`;
+        }
+        
+        bubbleHtml += `<div class="lr-timestamp">${time}</div>`;
+        bubbleHtml += `</div>`;
+        
+        row.innerHTML = innerHtml + bubbleHtml;
+        messages.appendChild(row);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function saveChat() {
+        sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog));
+    }
+
+    function loadChat() {
+        messages.innerHTML = "";
+        const saved = sessionStorage.getItem("ranfie_chat_log");
+        
+        if (saved) {
+            chatLog = JSON.parse(saved);
+            conversationHistory = chatLog.map(msg => ({ role: msg.role, content: msg.content }));
+            
+            chatLog.forEach(msg => {
+                renderMessage(msg.role, msg.content, msg.time, msg.sources);
+            });
+        } else {
+            renderMessage('bot', 'Hi! How can I help you today?', getTime());
+        }
+    }
+
+    loadChat();
+
+    resetBtn.onclick = () => {
+        sessionStorage.removeItem("ranfie_chat_log");
+        chatLog = [];
+        conversationHistory = [];
+        loadChat();
+        input.value = "";
+        input.style.height = 'auto'; 
+        input.focus();
+    };
+
+    leaveDetailsBtn.onclick = () => {
+        const name = prompt("Please enter your name:");
+        if (!name) return;
+        const phone = prompt("Please enter your phone number:");
+        if (!phone) return;
+        
+        const subject = encodeURIComponent("New Patient Lead from AI Chat");
+        const body = encodeURIComponent(`Patient Name: ${name}\nPhone: ${phone}\n\nSent securely via AI Assistant.`);
+        window.location.href = `mailto:${CLINIC_EMAIL}?subject=${subject}&body=${body}`;
+        
+        renderMessage('bot', `Thank you, ${name}. I have sent your details to the reception team. They will call you shortly.`, getTime());
+        chatLog.push({ role: 'assistant', content: `Thank you, ${name}. I have sent your details to the reception team. They will call you shortly.`, time: getTime() });
+        saveChat();
+    };
 
     async function sendMessage() {
         const text = input.value.trim();
         if (!text) return;
 
-        messages.innerHTML += `<div class="lr-msg user">${text}</div>`;
+        const timeNow = getTime();
+        renderMessage('user', text, timeNow);
+        chatLog.push({ role: 'user', content: text, time: timeNow });
+        saveChat();
+
         input.value = "";
-        messages.scrollTop = messages.scrollHeight;
-
-        const botDiv = document.createElement('div');
-        botDiv.className = 'lr-msg bot';
-        
-        const textSpan = document.createElement('span');
-        textSpan.innerHTML = '<div class="lr-typing"><span></span><span></span><span></span></div>';
-        
-        const sourcesDiv = document.createElement('div');
-        sourcesDiv.className = 'lr-sources';
-        sourcesDiv.style.display = 'none';
-
-        botDiv.appendChild(textSpan);
-        botDiv.appendChild(sourcesDiv);
-        messages.appendChild(botDiv);
-        messages.scrollTop = messages.scrollHeight;
-
+        input.style.height = '40px'; 
         input.disabled = true;
         sendBtn.disabled = true;
+
+        const botRow = document.createElement('div');
+        botRow.className = 'lr-msg-row bot';
+        const botDiv = document.createElement('div');
+        botDiv.className = 'lr-msg bot lr-typing-bubble'; // Added special class
+        botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
+        botRow.innerHTML = botAvatar;
+        botRow.appendChild(botDiv);
+        messages.appendChild(botRow);
+        messages.scrollTop = messages.scrollHeight;
 
         let accumulatedText = "";
         let currentSources = [];
@@ -316,20 +395,29 @@
         function typeWriter() {
             if (textQueue.length === 0) {
                 isTyping = false;
-                if (streamComplete && currentSources.length > 0) {
-                    sourcesDiv.innerHTML = `<strong>Sources:</strong><br>${currentSources.join("<br>")}`;
-                    sourcesDiv.style.display = 'block';
+                if (streamComplete) {
+                    const timeBot = getTime();
+                    chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
+                    saveChat();
+                    conversationHistory = chatLog.map(msg => ({ role: msg.role, content: msg.content }));
                     
-                    setTimeout(() => {
-                        messages.scrollTop = messages.scrollHeight;
-                    }, 50);
+                    if (accumulatedText.trim() === "") {
+                        botDiv.innerHTML = `<div class="lr-msg-text">I don't have that information. Please contact the clinic.</div><div class="lr-timestamp">${timeBot}</div>`;
+                    } else {
+                        botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`;
+                        if (currentSources.length > 0) {
+                            botDiv.innerHTML += `<div class="lr-sources"><strong>Sources:</strong><br>${currentSources.join("<br>")}</div>`;
+                        }
+                        botDiv.innerHTML += `<div class="lr-timestamp">${timeBot}</div>`;
+                    }
+                    messages.scrollTop = messages.scrollHeight;
                 }
                 return;
             }
             isTyping = true;
             const char = textQueue.shift();
             accumulatedText += char;
-            textSpan.innerHTML = formatText(accumulatedText); 
+            botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
             messages.scrollTop = messages.scrollHeight;
             setTimeout(typeWriter, 15);
         }
@@ -337,10 +425,7 @@
         try {
             const res = await fetch(API_URL, {
                 method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json',
-                    'X-Auth-Token': AUTH_TOKEN
-                },
+                headers: { 'Content-Type': 'application/json', 'X-Auth-Token': AUTH_TOKEN },
                 body: JSON.stringify({ message: text, history: conversationHistory })
             });
 
@@ -350,10 +435,7 @@
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) {
-                    streamComplete = true;
-                    break;
-                }
+                if (done) { streamComplete = true; break; }
                 
                 buffer += decoder.decode(value, { stream: true });
                 const parts = buffer.split("\n\n");
@@ -369,12 +451,11 @@
                         currentSources = event.data;
                     } else if (event.type === "token") {
                         if (isFirstChunk) {
-                            textSpan.innerHTML = ""; 
+                            botDiv.innerHTML = ""; 
+                            botDiv.classList.remove('lr-typing-bubble'); // Remove class when text starts
                             isFirstChunk = false;
                         }
-                        for (let i = 0; i < event.data.length; i++) {
-                            textQueue.push(event.data[i]);
-                        }
+                        for (let i = 0; i < event.data.length; i++) textQueue.push(event.data[i]);
                         if (!isTyping) typeWriter();
                     }
                 }
@@ -383,23 +464,13 @@
             const waitForTyping = setInterval(() => {
                 if (streamComplete && !isTyping && textQueue.length === 0) {
                     clearInterval(waitForTyping);
-                    
-                    if (accumulatedText.trim() === "") {
-                        textSpan.innerHTML = "I don't have that information. Please contact the clinic.";
-                    }
-
-                    conversationHistory.push({ role: "user", content: text });
-                    conversationHistory.push({ role: "assistant", content: accumulatedText });
-                    if (conversationHistory.length > 6) conversationHistory = conversationHistory.slice(-6);
-                    
                     input.disabled = false;
                     sendBtn.disabled = false;
-                    messages.scrollTop = messages.scrollHeight;
                 }
             }, 100);
 
         } catch (error) {
-            textSpan.innerHTML = "Sorry, I am having trouble connecting right now.";
+            botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
             input.disabled = false;
             sendBtn.disabled = false;
         }
