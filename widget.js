@@ -157,6 +157,33 @@
             50% { transform: scale(1.05); text-shadow: 0 0 10px rgba(37, 99, 235, 0.3); }
             100% { transform: scale(1); text-shadow: 0 0 0 rgba(37, 99, 235, 0); }
         }
+
+        /* ========================================== */
+        /* MOBILE RESPONSIVENESS FIXES                */
+        /* ========================================== */
+        @media (max-width: 480px) {
+            #lr-chat-window {
+                width: calc(100vw - 24px);
+                right: 12px;
+                bottom: 85px;
+                height: calc(100dvh - 110px); /* 100dvh handles mobile browser bars properly */
+                max-height: none;
+                border-radius: 16px;
+            }
+            #lr-chat-btn {
+                width: 50px; 
+                height: 50px;
+                bottom: 16px; 
+                right: 16px;
+            }
+            #lr-chat-btn svg {
+                width: 22px; height: 22px;
+            }
+            /* Prevents iPhone auto-zoom when clicking input */
+            #lr-input { 
+                font-size: 16px; 
+            }
+        }
     `;
     document.head.appendChild(style);
 
@@ -226,6 +253,7 @@
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
+        // Only auto-focus on desktop to prevent mobile keyboards from instantly covering the screen
         if (window.innerWidth > 768) input.focus(); 
     }
 
