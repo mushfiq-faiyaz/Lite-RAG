@@ -55,13 +55,41 @@ def get_context(question: str, history: list):
     except:
         return None, [], search_query
 
-    num_chunks = 8 if len(search_query.split()) < 5 else 5
+    question_lower = question.lower()
+    pricing_keywords = ["price", "pricing", "pricings", "cost", "fee", "how much", "viners", "veneers", "invisalign"]
+    is_pricing_query = any(kw in question_lower for kw in pricing_keywords)
+
+    # If pricing, fetch more chunks so we have a better chance of catching all the pricing tables
+    num_chunks = 15 if is_pricing_query else (8 if len(search_query.split()) < 5 else 5)
+    
     results = collection.query(query_texts=[search_query], n_results=num_chunks)
     chunks = results["documents"][0]
     metadatas = results["metadatas"][0]
     
-    if not chunks or not results["distances"] or results["distances"][0][0] > 2.5:
+    # PURE PYTHON URL FILTER
+    if is_pricing_query:
+        print("[DEBUG] Pricing query detected. Locking search to dental-fees page.")
+        filtered_chunks = []
+        filtered_metadatas = []
+        for chunk, meta in zip(chunks, metadatas):
+            if "dental-fees" in meta.get("source", ""):
+                filtered_chunks.append(chunk)
+                filtered_metadatas.append(meta)
+        
+        if filtered_chunks:
+            chunks = filtered_chunks
+            metadatas = filtered_metadatas
+        else:
+            print("[DEBUG] Warning: Pricing query detected but no dental-fees chunks found in top results.")
+
+    if not chunks:
         return None, [], search_query
+
+    # Only apply distance threshold if it's NOT a pricing query. 
+    # We force the LLM to look at pricing chunks even if the vector distance is slightly high.
+    if not is_pricing_query:
+        if not results["distances"] or results["distances"][0][0] > 2.5:
+            return None, [], search_query
 
     context_text = ""
     sources = []
@@ -73,6 +101,7 @@ def get_context(question: str, history: list):
     return context_text, sources, search_query
 
 def ask_bot(question: str, history: list = None):
+    if history is None: history = []
     question_lower = question.lower()
     
     if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]): return {"answer": LOCATION_MSG, "sources": []}
@@ -85,6 +114,8 @@ def ask_bot(question: str, history: list = None):
 
     summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
     if any(w in question_lower for w in summary_keywords):
+        if not history:
+            return {"answer": "There is no conversation history to summarize yet.", "sources": []}
         history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
         prompt = f"Summarize this conversation briefly:\n{history_text}"
         try:
@@ -112,6 +143,7 @@ def ask_bot(question: str, history: list = None):
     return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
+    if history is None: history = []
     question_lower = question.lower()
     
     if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]):
@@ -135,6 +167,9 @@ def stream_bot(question: str, history: list = None):
     summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
     if any(w in question_lower for w in summary_keywords):
         yield {"type": "sources", "data": []}
+        if not history:
+            yield {"type": "token", "data": "There is no conversation history to summarize yet."}
+            return
         history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
         prompt = f"Summarize this conversation briefly:\n{history_text}"
         try:

@@ -71,8 +71,11 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
         has_sent_text = False
         
         for event in stream_bot(req.message, req.history):
-            if event["type"] == "token":
-                # FIXED: Split the token instead of dropping the whole thing
+            if event["type"] == "sources":
+                # FIXED: Limit to 2 sources for the streaming endpoint
+                if event["data"] and len(event["data"]) > 2:
+                    event["data"] = event["data"][:2]
+            elif event["type"] == "token":
                 if "[Source Website:" in event["data"]:
                     event["data"] = event["data"].split("[Source Website:")[0]
                 if "[Source Document:" in event["data"]:
