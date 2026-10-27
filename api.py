@@ -76,8 +76,8 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
                 if "[Source Website:" in event["data"] or "[Source Document:" in event["data"]:
                     continue 
                 
-                # If the token is just whitespace, skip it to save bandwidth
-                if event["data"].strip() == "":
+                # FIXED: Only skip truly empty strings, NOT spaces.
+                if event["data"] == "":
                     continue
                     
                 has_sent_text = True

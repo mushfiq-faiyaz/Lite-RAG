@@ -100,7 +100,10 @@
         #lr-messages::-webkit-scrollbar-thumb { background-color: #d1d1d6; border-radius: 10px; }
 
         /* Tighter iMessage Style Bubbles */
-        .lr-msg { max-width: 85%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; }
+        .lr-msg { 
+            max-width: 85%; padding: 8px 12px; border-radius: 16px; font-size: 13.5px; line-height: 1.4; 
+            word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; white-space: pre-wrap; /* FIXED: Preserves spaces */
+        }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
         .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; align-self: flex-end; border-bottom-right-radius: 4px; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.2); }
@@ -359,7 +362,6 @@
                 if (!isTyping && textQueue.length === 0) {
                     clearInterval(waitForTyping);
                     
-                    // Fallback if the AI hallucinated and sent NO text
                     if (accumulatedText.trim() === "") {
                         textSpan.innerHTML = "I don't have that information. Please contact the clinic.";
                     }
