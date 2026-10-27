@@ -68,15 +68,8 @@ def get_context(question: str, history: list):
     for chunk, meta in zip(chunks, metadatas):
         context_text += f"\n---\n{chunk}\n"
         page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
-        
-        # FIXED: Normalize URL by stripping trailing slashes before checking for duplicates
-        raw_source = meta['source']
-        if raw_source.endswith("/"):
-            raw_source = raw_source.rstrip("/")
-            
-        source_label = f"{raw_source} ({page_info})"
+        source_label = f"{meta['source']} ({page_info})"
         if source_label not in sources: sources.append(source_label)
-        
     return context_text, sources, search_query
 
 def ask_bot(question: str, history: list = None):
