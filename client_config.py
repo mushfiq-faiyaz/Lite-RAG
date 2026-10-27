@@ -22,7 +22,6 @@ If anyone describes severe pain, swelling, trouble swallowing or breathing, tell
 If the answer isn’t in the context, say "I don't have that information" and give the clinic’s phone (020 7766 7150) and email (info@pallmalldental.co.uk).
 """
 
-# The Widget UI (Frontend)
 WIDGET_COLORS = {
     "primary": "#2563eb",
     "background": "#ffffff",

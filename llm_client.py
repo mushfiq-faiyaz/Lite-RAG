@@ -19,13 +19,9 @@ PROVIDERS = {
 
 def call_llm(prompt: str, provider: str, model: str = None, max_tokens: int = 800) -> str:
     config = PROVIDERS.get(provider)
-    if not config:
-        raise ValueError(f"Provider '{provider}' is not configured.")
-
+    if not config: raise ValueError(f"Provider '{provider}' not configured.")
     api_key = os.getenv(config["api_key_env"])
-    if not api_key:
-        raise ValueError(f"API key for {provider} not found in .env")
-
+    if not api_key: raise ValueError(f"API key for {provider} not found.")
     model_name = model or config["default_model"]
 
     try:
@@ -40,3 +36,23 @@ def call_llm(prompt: str, provider: str, model: str = None, max_tokens: int = 80
     except Exception as e:
         print(f"❌ Provider '{provider}' failed: {e}")
         raise e
+
+def stream_llm(prompt: str, provider: str, model: str = None, max_tokens: int = 800):
+    config = PROVIDERS.get(provider)
+    if not config: raise ValueError(f"Provider '{provider}' not configured.")
+    api_key = os.getenv(config["api_key_env"])
+    if not api_key: raise ValueError(f"API key for {provider} not found.")
+    model_name = model or config["default_model"]
+
+    client = OpenAI(base_url=config["base_url"], api_key=api_key)
+    response = client.chat.completions.create(
+        model=model_name,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0,
+        max_tokens=max_tokens,
+        stream=True
+    )
+    
+    for chunk in response:
+        if chunk.choices[0].delta.content is not None:
+            yield chunk.choices[0].delta.content
