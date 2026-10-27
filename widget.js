@@ -1,8 +1,15 @@
 (function() {
-    const API_URL = "https://lite-rag.onrender.com/chat"; 
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
+    const API_URL = "https://lite-rag.onrender.com/chat"; // Your Render URL
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
     const PRIMARY_COLOR = "#2563eb"; 
+    
+    // LEGAL CONFIGURATION
+    const IS_DEMO = true; // Set to false when you sell it to a real client
+    const TERMS_URL = "https://your-terms-link.com"; // Put a Google Doc link here
 
     let conversationHistory = [];
 
@@ -20,7 +27,7 @@
         #lr-chat-btn svg { width: 30px; height: 30px; fill: white; }
 
         #lr-chat-window {
-            position: fixed; bottom: 90px; right: 20px; width: 350px; height: 500px;
+            position: fixed; bottom: 90px; right: 20px; width: 350px; height: 520px;
             background: white; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.15);
             display: none; flex-direction: column; overflow: hidden; border: 1px solid #e5e7eb;
             z-index: 999999;
@@ -33,6 +40,29 @@
             display: flex; justify-content: space-between; align-items: center; font-size: 16px;
         }
         #lr-close { background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
+
+        /* LEGAL MODAL STYLES */
+        #lr-legal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 24px; text-align: center; z-index: 10;
+        }
+        #lr-legal-overlay.hidden { display: none; }
+        .lr-legal-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; color: #1f2937; }
+        .lr-legal-text { font-size: 13px; color: #4b5563; margin-bottom: 20px; line-height: 1.5; }
+        
+        .lr-demo-warning {
+            font-size: 11px; color: #d97706; background: #fef3c7; padding: 6px; 
+            border-radius: 4px; margin-bottom: 16px; font-weight: 600; display: none;
+        }
+        
+        #lr-agree-btn {
+            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 20px;
+            border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; margin-bottom: 12px;
+        }
+        
+        .lr-terms-link { font-size: 11px; color: #6b7280; text-decoration: underline; }
+        .lr-terms-link a { color: #6b7280; }
 
         #lr-messages {
             flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #f9fafb;
@@ -60,8 +90,8 @@
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
 
         #lr-branding {
-            text-align: center; font-size: 11px; color: #9ca3af; padding: 8px; background: #ffffff;
-            border-top: 1px solid #e5e7eb; letter-spacing: 0.5px;
+            text-align: center; font-size: 11px; color: #4b5563; padding: 8px; background: #ffffff;
+            border-top: 1px solid #e5e7eb; letter-spacing: 0.5px; line-height: 1.4;
         }
         .lr-brand-text {
             font-weight: 700; color: #2563eb; display: inline-block;
@@ -86,6 +116,20 @@
                 <span>${CLIENT_NAME}</span>
                 <button id="lr-close">&times;</button>
             </div>
+            
+            <!-- LEGAL POP-UP -->
+            <div id="lr-legal-overlay">
+                <div class="lr-legal-title">Before we start</div>
+                <div class="lr-demo-warning" id="lr-demo-warning">
+                    Unofficial demo prepared by RanFie from the clinic's public website.
+                </div>
+                <div class="lr-legal-text">
+                    This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
+                </div>
+                <button id="lr-agree-btn">I Agree</button>
+                <div class="lr-terms-link"><a href="${TERMS_URL}" target="_blank">Terms of Service</a></div>
+            </div>
+
             <div id="lr-messages">
                 <div class="lr-msg bot">Hi! How can I help you today?</div>
             </div>
@@ -93,7 +137,10 @@
                 <input type="text" id="lr-input" placeholder="Type your message...">
                 <button id="lr-send">Send</button>
             </div>
+            
+            <!-- FOOTER DISCLAIMER -->
             <div id="lr-branding">
+                AI assistant, not medical advice. Emergency? Call 999.<br>
                 Powered by <a href="https://ranfie.com" target="_blank" class="lr-brand-text">RanFie</a>
             </div>
         </div>
@@ -106,6 +153,25 @@
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
+    const legalOverlay = document.getElementById('lr-legal-overlay');
+    const agreeBtn = document.getElementById('lr-agree-btn');
+    const demoWarning = document.getElementById('lr-demo-warning');
+
+    // Show demo warning if IS_DEMO is true
+    if (IS_DEMO) {
+        demoWarning.style.display = "block";
+    }
+
+    // Check if they already agreed in this browser session
+    if (localStorage.getItem("ranfie_agreed") === "true") {
+        legalOverlay.classList.add("hidden");
+    }
+
+    agreeBtn.onclick = () => {
+        localStorage.setItem("ranfie_agreed", "true");
+        legalOverlay.classList.add("hidden");
+        input.focus();
+    };
 
     btn.onclick = () => { win.classList.add('lr-open'); input.focus(); };
     closeBtn.onclick = () => win.classList.remove('lr-open');
@@ -120,17 +186,13 @@
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
         
-        // Convert bullets to list items
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
         html = html.replace(/(<li>.*<\/li>)/s, "<ul>$1</ul>");
         
-        // Handle line breaks
         html = html.replace(/\n/g, "<br>");
-        
-        // Clean up empty bullets and extra spacing
         html = html.replace(/<br><ul>/g, "<ul>").replace(/<\/ul><br>/g, "</ul>");
-        html = html.replace(/<li><\/li>/g, ""); // Removes empty <li> tags
-        html = html.replace(/<br><li>/g, "<li>").replace(/<\/li><br>/g, "</li>"); // Removes <br> inside lists
+        html = html.replace(/<li><\/li>/g, ""); 
+        html = html.replace(/<br><li>/g, "<li>").replace(/<\/li><br>/g, "</li>"); 
         
         return html;
     }
