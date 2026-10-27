@@ -25,9 +25,9 @@
             -webkit-font-smoothing: antialiased;
         }
         
-        /* Premium Floating Action Button */
+        /* Premium Floating Action Button (SMALLER) */
         #lr-chat-btn {
-            position: fixed; bottom: 24px; right: 24px; width: 56px; height: 56px;
+            position: fixed; bottom: 20px; right: 20px; width: 48px; height: 48px;
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: none; cursor: pointer;
             box-shadow: 0 8px 24px rgba(37, 99, 235, 0.3), inset 0 -2px 4px rgba(0,0,0,0.1); 
             display: flex; align-items: center; justify-content: center;
@@ -35,12 +35,12 @@
             z-index: 999999;
         }
         #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, 0.4); }
-        #lr-chat-btn svg { width: 24px; height: 24px; transition: transform 0.3s ease; }
+        #lr-chat-btn svg { width: 20px; height: 20px; transition: transform 0.3s ease; }
         #lr-chat-btn.lr-active svg { transform: rotate(90deg); }
 
         /* MacOS Frosted Glass Chat Window */
         #lr-chat-window {
-            position: fixed; bottom: 90px; right: 24px; width: 370px; height: 580px;
+            position: fixed; bottom: 80px; right: 24px; width: 370px; height: 580px;
             max-height: calc(100vh - 110px); 
             background: rgba(255, 255, 255, 0.95); 
             backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
@@ -143,10 +143,13 @@
         .lr-typing span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* Footer Branding */
+        /* Footer Branding & Disclaimers */
         #lr-branding {
             text-align: center; font-size: 10px; color: #86868b; padding: 8px; background: rgba(255, 255, 255, 0.8);
             border-top: 1px solid rgba(0,0,0,0.04); letter-spacing: 0.3px; line-height: 1.4;
+        }
+        .lr-warning-text {
+            color: #d97706; font-weight: 600; display: block; margin-bottom: 2px;
         }
         .lr-brand-text {
             font-weight: 600; color: ${PRIMARY_COLOR}; display: inline-block;
@@ -158,31 +161,22 @@
             100% { transform: scale(1); text-shadow: 0 0 0 rgba(37, 99, 235, 0); }
         }
 
-        /* ========================================== */
-        /* MOBILE RESPONSIVENESS FIXES                */
-        /* ========================================== */
+        /* MOBILE RESPONSIVENESS FIXES */
         @media (max-width: 480px) {
             #lr-chat-window {
                 width: calc(100vw - 24px);
                 right: 12px;
-                bottom: 85px;
-                height: calc(100dvh - 110px); /* 100dvh handles mobile browser bars properly */
+                bottom: 75px; /* Slightly lower since button is smaller */
+                height: calc(100dvh - 100px);
                 max-height: none;
                 border-radius: 16px;
             }
             #lr-chat-btn {
-                width: 50px; 
-                height: 50px;
-                bottom: 16px; 
-                right: 16px;
+                width: 44px; height: 44px;
+                bottom: 16px; right: 16px;
             }
-            #lr-chat-btn svg {
-                width: 22px; height: 22px;
-            }
-            /* Prevents iPhone auto-zoom when clicking input */
-            #lr-input { 
-                font-size: 16px; 
-            }
+            #lr-chat-btn svg { width: 18px; height: 18px; }
+            #lr-input { font-size: 16px; }
         }
     `;
     document.head.appendChild(style);
@@ -219,7 +213,9 @@
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             
+            <!-- UPDATED FOOTER WITH WARNING -->
             <div id="lr-branding">
+                <span class="lr-warning-text">⚠️ Always confirm prices & details with the clinic.</span>
                 AI assistant, not medical advice. Emergency? Call 999.<br>
                 Powered by <a href="https://ranfie.com" target="_blank" class="lr-brand-text">RanFie</a>
             </div>
@@ -253,7 +249,6 @@
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
-        // Only auto-focus on desktop to prevent mobile keyboards from instantly covering the screen
         if (window.innerWidth > 768) input.focus(); 
     }
 
@@ -325,15 +320,17 @@
         let isFirstChunk = true;
         let textQueue = []; 
         let isTyping = false;
+        
+        // This prevents the race condition!
+        let streamComplete = false; 
 
         function typeWriter() {
             if (textQueue.length === 0) {
                 isTyping = false;
-                if (currentSources.length > 0) {
+                if (streamComplete && currentSources.length > 0) {
                     sourcesDiv.innerHTML = `<strong>Sources:</strong><br>${currentSources.join("<br>")}`;
                     sourcesDiv.style.display = 'block';
                     
-                    // FIXED: Force scroll to bottom AFTER sources appear so they don't get cut off
                     setTimeout(() => {
                         messages.scrollTop = messages.scrollHeight;
                     }, 50);
@@ -364,7 +361,10 @@
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) break;
+                if (done) {
+                    streamComplete = true; // Stream is officially finished
+                    break;
+                }
                 
                 buffer += decoder.decode(value, { stream: true });
                 const parts = buffer.split("\n\n");
@@ -392,7 +392,8 @@
             }
 
             const waitForTyping = setInterval(() => {
-                if (!isTyping && textQueue.length === 0) {
+                // Only finalize if the stream is COMPLETE and text queue is empty
+                if (streamComplete && !isTyping && textQueue.length === 0) {
                     clearInterval(waitForTyping);
                     
                     if (accumulatedText.trim() === "") {
@@ -406,7 +407,6 @@
                     input.disabled = false;
                     sendBtn.disabled = false;
                     
-                    // Final scroll check
                     messages.scrollTop = messages.scrollHeight;
                 }
             }, 100);

@@ -72,11 +72,12 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
         
         for event in stream_bot(req.message, req.history):
             if event["type"] == "token":
-                # Block context leaks
-                if "[Source Website:" in event["data"] or "[Source Document:" in event["data"]:
-                    continue 
+                # FIXED: Split the token instead of dropping the whole thing
+                if "[Source Website:" in event["data"]:
+                    event["data"] = event["data"].split("[Source Website:")[0]
+                if "[Source Document:" in event["data"]:
+                    event["data"] = event["data"].split("[Source Document:")[0]
                 
-                # FIXED: Only skip truly empty strings, NOT spaces.
                 if event["data"] == "":
                     continue
                     
@@ -84,7 +85,6 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
                 
             yield f"data: {json.dumps(event)}\n\n"
             
-        # If the AI failed to send ANY text, send a fallback so the bubble isn't empty
         if not has_sent_text:
             fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
             yield f"data: {json.dumps(fallback)}\n\n"
