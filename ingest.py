@@ -10,18 +10,23 @@ from client_config import TARGET_URLS
 DOCS_DIR = "docs"
 DB_DIR = "chroma_db"
 
-def scrape_website(start_url):
+# We pass 'visited' into the function so it remembers across different starting URLs
+def scrape_website(start_url, visited):
     print(f"   🕷️ Crawling {start_url}...")
-    visited = set()
     queue = [start_url]
     base_domain = urlparse(start_url).netloc
     scraped_pages = []
-    max_pages = 40
+    
+    # We keep a local count so we don't infinite loop, but check against global visited
+    pages_this_run = 0
+    max_pages = 40 
 
-    while queue and len(visited) < max_pages:
+    while queue and pages_this_run < max_pages:
         url = queue.pop(0)
         if url in visited: continue
+        
         visited.add(url)
+        pages_this_run += 1
         
         try:
             headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
@@ -33,7 +38,7 @@ def scrape_website(start_url):
                 
             text = soup.get_text(separator='\n')
             if text.strip():
-                scraped_pages.append((url, text)) # FIXED: Save specific URL with its text
+                scraped_pages.append((url, text)) 
             
             for a_tag in soup.find_all('a', href=True):
                 link = urljoin(url, a_tag['href'])
@@ -43,7 +48,7 @@ def scrape_website(start_url):
         except Exception as e:
             print(f"   Failed to crawl {url}: {e}")
             
-    print(f"   ✅ Crawled {len(visited)} pages.")
+    print(f"   ✅ Crawled {pages_this_run} new pages.")
     return scraped_pages
 
 def chunk_text(text, max_chars=600):
@@ -83,10 +88,17 @@ def build_knowledge_base():
     ids = []
     chunk_id = 0
 
+    # FIXED: Create a global 'visited' set so we don't crawl duplicates
+    global_visited = set()
+
     if TARGET_URLS:
         print("2. Scraping websites...")
         for url in TARGET_URLS:
-            scraped_pages = scrape_website(url)
+            # Skip the URL if it was already visited by a previous crawl
+            if url in global_visited:
+                continue
+
+            scraped_pages = scrape_website(url, global_visited)
             
             for page_url, text in scraped_pages:
                 for chunk in chunk_text(text, max_chars=600):
@@ -94,7 +106,7 @@ def build_knowledge_base():
                     
                     enriched_chunk = f"[Source Website: {page_url}]\n{chunk}"
                     documents.append(enriched_chunk)
-                    metadatas.append({"source": page_url, "page": "Web"}) # FIXED: Uses specific page URL
+                    metadatas.append({"source": page_url, "page": "Web"})
                     ids.append(f"web_{chunk_id}")
                     chunk_id += 1
         print(f"   ✅ Added website data.")

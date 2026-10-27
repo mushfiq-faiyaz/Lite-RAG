@@ -4,7 +4,6 @@
 
 CLIENT_NAME = "Pall Mall Dental"
 
-# Force the crawler to read these specific pages
 TARGET_URLS = [
     "https://www.pallmalldental.co.uk/",
     "https://www.pallmalldental.co.uk/dental-fees/",
@@ -21,17 +20,17 @@ Never explain symptoms, conditions, or diseases beyond what is explicitly writte
 Never rank, compare, or recommend staff as "best". 
 Never use promotional language or marketing fluff. Do NOT use phrases like "world-leading", "international celebrities", "award-winning", or "AI scanning". Stick strictly to factual roles, qualifications, and specialties.
 NEVER use markdown tables. Use a simple list format with dashes.
-When asked for prices (like Invisalign or Veneers), list the packages exactly as they appear in the context. Do not invent packages that aren't there, but if a price is listed, always share it. If appropriate, mention they can book online or call the clinic.
+When asked for prices (like Invisalign or Veneers), list the packages exactly as they appear in the context. Do not invent packages that aren't there, but if a price is listed, always share it.
+CLARIFICATION RULE: If the user asks a vague follow-up question like "who is that?", "who is he?", or "tell me about them" and the context contains multiple different people, you must ask the user to specify which person they mean. Do not just list everyone.
 Never promise bookings, refunds, discounts or results.
 If anyone describes severe pain, swelling, trouble swallowing or breathing, tell them to call 999 or go to A&E, otherwise call NHS 111 and the clinic on 020 7766 7150.
 If the answer isn’t in the context, say "I don't have that information" and give the clinic’s phone (020 7766 7150) and email (info@pallmalldental.co.uk).
 """
 
-# Black & Gold Theme for Pall Mall
 WIDGET_COLORS = {
-    "primary": "#1A1A1A",      # Black header
-    "background": "#ffffff",   
-    "text": "#1f2937"          
+    "primary": "#1A1A1A",
+    "background": "#ffffff",
+    "text": "#1f2937"
 }
 
 WELCOME_MESSAGE = "Hi! I am the AI assistant for Pall Mall Dental. Ask me anything about our treatments, pricing, or policies."
