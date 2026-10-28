@@ -94,17 +94,25 @@
         .lr-msg-row.user { justify-content: flex-end; }
         .lr-msg-row.bot { justify-content: flex-start; }
 
+        /* SLIM BUBBLE - footer (sources + time) sits in the bottom-right corner */
         .lr-msg { 
-            max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.38; 
+            position: relative;
+            max-width: 85%; padding: 8px 12px 8px 14px; border-radius: 16px; font-size: 14px; line-height: 1.38; 
             word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; 
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+            display: block;
+            width: fit-content; /* Forces bubble to hug the text */
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
-        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; border-bottom-right-radius: 4px; justify-content: flex-end; }
+        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; border-bottom-right-radius: 4px; }
         .lr-msg.bot { background: white; color: #1d1d1f; border-bottom-left-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #eaeaea; }
         
-        .lr-msg-text { flex: 1; }
+        .lr-msg-text { word-wrap: break-word; }
+
+        /* invisible spacer that reserves room for the footer on the last line */
+        .lr-pad { display: inline-block; width: 40px; height: 1px; }
+        .lr-pad.lr-has-src { width: 92px; }
+
         .lr-msg.bot ul { margin: 4px 0 4px 0; padding-left: 16px; }
         .lr-msg.bot li { margin: 0 0 2px 0; line-height: 1.3; }
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-all; }
@@ -123,19 +131,42 @@
         .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
+        /* FOOTER (Sources + Timestamp) - bottom-right corner of the bubble */
+        .lr-msg-footer {
+            position: absolute; right: 12px; bottom: 7px;
+            display: flex; align-items: center; gap: 8px;
+            line-height: 1; margin: 0; width: auto;
+        }
         .lr-timestamp { font-size: 10px; color: #aaa; flex-shrink: 0; }
         
-        /* Collapsible Sources Styling */
-        .lr-sources-details { 
-            width: 100%; font-size: 11px; color: #777; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ddd; 
-        }
+        /* MINIMAL SOURCES */
+        .lr-sources-details { position: relative; }
         .lr-sources-summary { 
-            cursor: pointer; color: #555; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 4px; outline: none; user-select: none;
+            background: none; border: none; padding: 0; margin: 0;
+            color: #999; font-size: 11px; font-weight: 500;
+            cursor: pointer; display: flex; align-items: center; gap: 4px;
+            list-style: none; outline: none; user-select: none; transition: color 0.2s;
         }
+        .lr-sources-summary:hover { color: #333; }
         .lr-sources-summary::-webkit-details-marker { display: none; }
-        .lr-sources-summary::after { content: '▼'; font-size: 8px; transition: transform 0.2s; margin-left: auto; }
-        .lr-sources-details[open] .lr-sources-summary::after { transform: rotate(180deg); }
-        .lr-sources-list { margin-top: 6px; line-height: 1.5; padding-left: 12px; word-break: break-all; }
+        
+        .lr-source-arrow { transition: transform 0.25s ease; width: 12px; height: 12px; }
+        .lr-sources-details[open] .lr-source-arrow { transform: rotate(180deg); }
+        
+        /* DROPDOWN MENU */
+        .lr-sources-list { 
+            position: absolute; bottom: 100%; right: 0; margin-bottom: 6px;
+            background: white; border: 1px solid #e5e5e5; padding: 8px 12px;
+            border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            width: max-content; max-width: 280px; z-index: 10;
+            animation: lr-msgIn 0.2s ease-out;
+        }
+        .lr-sources-list a { 
+            color: #777; font-size: 11px; text-decoration: none; display: block; 
+            margin-bottom: 4px; word-break: break-all; line-height: 1.4;
+        }
+        .lr-sources-list a:last-child { margin-bottom: 0; }
+        .lr-sources-list a:hover { color: #333; text-decoration: underline; }
 
         #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
@@ -315,35 +346,36 @@
         return html;
     }
 
+    // Builds the inside of a bubble: text + invisible pad + footer (sources + time) in the bottom-right corner
+    function buildBubbleInner(role, text, time, sources) {
+        const hasSrc = role === 'bot' && sources && sources.length > 0;
+        let html = `<div class="lr-msg-text">${formatText(text)}<span class="lr-pad ${hasSrc ? 'lr-has-src' : ''}"></span></div>`;
+        html += `<div class="lr-msg-footer">`;
+        if (hasSrc) {
+            const formatted = sources.map(s => {
+                const url = s.split(' ')[0];
+                return `<a href="${url}" target="_blank">${s}</a>`;
+            }).join("");
+            html += `
+                <details class="lr-sources-details">
+                    <summary class="lr-sources-summary">
+                        Sources
+                        <svg class="lr-source-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </summary>
+                    <div class="lr-sources-list">${formatted}</div>
+                </details>`;
+        }
+        html += `<div class="lr-timestamp">${time}</div></div>`;
+        return html;
+    }
+
     function renderMessage(role, text, time, sources = []) {
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
-        
-        let innerHtml = role === 'user' ? '' : botAvatar;
-        let bubbleHtml = `<div class="lr-msg ${role}">`;
-        
-        if (role === 'bot') {
-            bubbleHtml += `<div class="lr-msg-text">${formatText(text)}</div>`;
-            if (sources && sources.length > 0) {
-                // NEW COLLAPSIBLE SOURCES
-                bubbleHtml += `
-                    <details class="lr-sources-details">
-                        <summary class="lr-sources-summary">Sources</summary>
-                        <div class="lr-sources-list">${sources.join("<br>")}</div>
-                    </details>
-                `;
-            }
-        } else {
-            bubbleHtml += `<div class="lr-msg-text">${formatText(text)}</div>`;
-        }
-        
-        bubbleHtml += `<div class="lr-timestamp">${time}</div>`;
-        bubbleHtml += `</div>`;
-        
-        row.innerHTML = innerHtml + bubbleHtml;
+        const avatar = role === 'user' ? '' : botAvatar;
+        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources)}</div>`;
         messages.appendChild(row);
-        
-        return row; 
+        return row;
     }
 
     function saveChat() {
@@ -460,19 +492,9 @@
                     conversationHistory = chatLog.map(msg => ({ role: msg.role, content: msg.content }));
                     
                     if (accumulatedText.trim() === "") {
-                        botDiv.innerHTML = `<div class="lr-msg-text">I don't have that information. Please contact the clinic.</div><div class="lr-timestamp">${timeBot}</div>`;
+                        botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
                     } else {
-                        botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`;
-                        if (currentSources.length > 0) {
-                            // NEW COLLAPSIBLE SOURCES
-                            botDiv.innerHTML += `
-                                <details class="lr-sources-details">
-                                    <summary class="lr-sources-summary">Sources</summary>
-                                    <div class="lr-sources-list">${currentSources.join("<br>")}</div>
-                                </details>
-                            `;
-                        }
-                        botDiv.innerHTML += `<div class="lr-timestamp">${timeBot}</div>`;
+                        botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
                     }
                     
                     // Shrink the spacer back to normal size so there isn't a massive empty gap at the bottom!
