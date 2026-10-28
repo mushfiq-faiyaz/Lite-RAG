@@ -361,7 +361,8 @@
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
-        if (window.innerWidth > 768 && !input.disabled) input.focus(); 
+        
+        // NO AUTO FOCUS: Removed completely so mobile keyboards don't pop up unexpectedly.
     }
 
     function closeChat() {
@@ -369,6 +370,10 @@
         win.classList.remove('lr-open');
         btn.innerHTML = iconChat;
         btn.classList.remove('lr-active');
+        
+        if (document.activeElement === input) {
+            input.blur();
+        }
     }
 
     btn.onclick = (e) => { e.stopPropagation(); if (isOpen) { closeChat(); } else { openChat(); } };
@@ -533,7 +538,8 @@
         
         input.disabled = false;
         sendBtn.disabled = false;
-        input.focus();
+        
+        // Removed input.focus() here as well to prevent keyboard popup on mobile
         
         const timeNow = getTime();
         const dateStr = new Date().toLocaleDateString('en-GB');
@@ -566,7 +572,6 @@
         confirmModal.style.display = 'none';
     };
 
-    // NEW: Clicking the blurred background dismisses the modal (behaves like cancel)
     confirmModal.addEventListener('click', (e) => {
         if (e.target === confirmModal) {
             confirmModal.style.display = 'none';
@@ -581,7 +586,8 @@
         loadChat();
         input.value = "";
         input.style.height = 'auto'; 
-        if (!input.disabled) input.focus();
+        
+        // Removed input.focus() here too
     };
 
     leaveDetailsBtn.onclick = () => {
