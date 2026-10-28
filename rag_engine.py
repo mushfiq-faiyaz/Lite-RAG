@@ -2,6 +2,7 @@ import os
 import datetime
 import chromadb
 import re
+import difflib
 from dotenv import load_dotenv
 from client_config import SYSTEM_PROMPT
 from llm_client import call_llm, stream_llm
@@ -18,6 +19,42 @@ RANKING_MSG = f"All our dentists are highly qualified. You can read about our te
 HOURS_MSG = f"The clinic is open Monday to Friday from 8:30 am to 5:30 pm. We are closed on Saturdays and Sundays. We do offer late opening on Wednesdays, and weekend appointments can be arranged by prior arrangement. To book: call 020 7766 7150 or [Book online]({BOOKING_URL})"
 LOCATION_MSG = f"Pall Mall Dental Clinic is located at 15 Pall Mall, London SW1Y 5LU. Dr Kaushal Soneji is the Principal Dentist there. To book an appointment, call 020 7766 7150, email info@pallmalldental.co.uk, or [Book online]({BOOKING_URL})"
 
+# ==========================================
+# NEW: BUILT-IN TYPO CORRECTION (No Libraries needed)
+# ==========================================
+_vocab = set()
+try:
+    _client = chromadb.PersistentClient(path=DB_DIR)
+    _collection = _client.get_collection(name=COLLECTION_NAME)
+    _all_docs = _collection.get()['documents']
+    for doc in _all_docs:
+        for word in doc.lower().split():
+            clean_word = re.sub(r'[^\w]', '', word)
+            if clean_word and len(clean_word) > 3: # Only track words longer than 3 letters
+                _vocab.add(clean_word)
+    print(f"✅ Typo Auto-Corrector built with {len(_vocab)} words.")
+except Exception as e:
+    print(f"❌ Failed to build Typo Auto-Corrector: {e}")
+
+def fix_typos(text):
+    if not _vocab: return text
+    words = text.split()
+    fixed_words = []
+    for w in words:
+        clean_w = re.sub(r'[^\w]', '', w.lower())
+        if len(clean_w) > 3 and clean_w not in _vocab:
+            # If the word is not in our database, find a close match (e.g. "suneji" -> "soneji")
+            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.75)
+            if matches:
+                print(f"[DEBUG] Typo detected: '{clean_w}' -> corrected to '{matches[0]}'")
+                fixed_words.append(matches[0])
+            else:
+                fixed_words.append(w)
+        else:
+            fixed_words.append(w)
+    return " ".join(fixed_words)
+# ==========================================
+
 def rewrite_query(question: str, history: list) -> str:
     if not history: return question
     question_lower = question.lower()
@@ -25,7 +62,7 @@ def rewrite_query(question: str, history: list) -> str:
     has_pronoun = any(word in question_lower.split() for word in pronouns)
     is_followup = any(phrase in question_lower for phrase in ["what about", "how about", "and for", "what else"])
     
-    is_short_typo = len(question.split()) <= 2 and question_lower not in ["hello", "hi", "hey", "thanks", "ok", "yes", "no", "bye"]
+    is_short_typo = len(question.split()) <= 4 and question_lower not in ["hello", "hi", "hey", "thanks", "ok", "yes", "no", "bye", "how are you", "good morning", "good afternoon"]
 
     if not has_pronoun and not is_followup and not is_short_typo: return question
 
@@ -36,7 +73,7 @@ def rewrite_query(question: str, history: list) -> str:
         
     prompt = f"""Rewrite the user's follow-up question into a standalone question using the conversation history. 
 If the follow-up uses a pronoun like "he", "she", or "that", look at the Assistant's LAST message to find the specific name and rewrite the question to use that name.
-If the user's message is a very short typo or fragment (like "sunj?"), look at the history to figure out which name or topic they are referring to and rewrite it as a full question.
+If the user's message is a very short typo or fragment (like "sunj?" or "who is suneji"), look at the history to figure out which name or topic they are referring to and rewrite it as a full question with the correct spelling.
 Example 1:
 History: User: Who is Dr Soneji? Assistant: Dr Soneji is...
 Follow-up: Where does he work?
@@ -57,6 +94,10 @@ Standalone:"""
 
 def get_context(question: str, history: list):
     search_query = rewrite_query(question, history)
+    
+    # NEW: Run the auto-correcter before searching
+    search_query = fix_typos(search_query)
+    
     print(f"\n[DEBUG] User asked: {question} | Search: '{search_query}'")
 
     client = chromadb.PersistentClient(path=DB_DIR)
@@ -91,7 +132,7 @@ def get_context(question: str, history: list):
         return None, [], search_query
 
     if not is_pricing_query:
-        if not distances or min(distances) > 2.5:
+        if not distances or min(distances) > 3.2:
             return None, [], search_query
 
     sorted_indices = sorted(range(len(distances)), key=lambda i: distances[i])
@@ -115,7 +156,7 @@ def get_context(question: str, history: list):
         include_as_source = False
         if is_pricing_query and "dental-fees" in meta.get("source", ""):
             include_as_source = True
-        elif dist <= best_dist + 0.15 and dist < 2.2:
+        elif dist <= best_dist + 0.4: 
             include_as_source = True
 
         if include_as_source and len(sources) < 2:

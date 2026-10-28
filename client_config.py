@@ -8,7 +8,6 @@ TARGET_URLS = [
     "https://www.pallmalldental.co.uk/",
     "https://www.pallmalldental.co.uk/dental-fees/",
     "https://www.pallmalldental.co.uk/treatments/",
-    "https://www.pallmalldental.co.uk/meet-the-team/",
     "https://www.pallmalldental.co.uk/contact-us/"
 ]
 
