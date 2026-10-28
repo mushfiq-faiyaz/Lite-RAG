@@ -71,25 +71,32 @@
         .lr-terms-link { font-size: 11px; color: #86868b; }
         .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
 
-        /* FIXED: Thin Scrollbar for Main Chat Window */
+        /* Chat Container */
         #lr-messages {
-            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #f9f9f9;
-            scrollbar-width: thin; /* Firefox */
-            scrollbar-color: #d1d1d6 transparent; /* Firefox */
+            position: relative;
+            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0,0,0,0.12) transparent;
         }
-        /* Chrome/Safari/Edge */
-        #lr-messages::-webkit-scrollbar { width: 5px; }
+        #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
-        #lr-messages::-webkit-scrollbar-thumb { background-color: #d1d1d6; border-radius: 10px; }
+        #lr-messages::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.12); border-radius: 10px; }
         #lr-messages::-webkit-scrollbar-button { display: none; }
+        
+        /* Dynamic Spacer */
+        .lr-spacer {
+            flex-grow: 1;
+            min-height: 20px; 
+            pointer-events: none;
+        }
         
         .lr-msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
         .lr-msg-row.user { justify-content: flex-end; }
         .lr-msg-row.bot { justify-content: flex-start; }
 
         .lr-msg { 
-            max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; 
-            word-wrap: break-word; white-space: pre-wrap; animation: lr-msgIn 0.2s ease-out; 
+            max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.38; 
+            word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; 
             display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
@@ -98,10 +105,11 @@
         .lr-msg.bot { background: white; color: #1d1d1f; border-bottom-left-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #eaeaea; }
         
         .lr-msg-text { flex: 1; }
-        .lr-msg.bot ul { margin: 4px 0; padding-left: 16px; }
-        .lr-msg.bot li { margin-bottom: 4px; }
+        .lr-msg.bot ul { margin: 4px 0 4px 0; padding-left: 16px; }
+        .lr-msg.bot li { margin: 0 0 2px 0; line-height: 1.3; }
+        .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-all; }
 
-        /* FIXED: Typing indicator to look like a normal bubble */
+        /* Typing indicator */
         .lr-msg.lr-typing-bubble { 
             padding: 12px 16px; 
             display: flex; 
@@ -116,8 +124,18 @@
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
         .lr-timestamp { font-size: 10px; color: #aaa; flex-shrink: 0; }
-        .lr-sources { width: 100%; font-size: 11px; color: #777; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #ddd; }
-        .lr-sources strong { color: #333; }
+        
+        /* Collapsible Sources Styling */
+        .lr-sources-details { 
+            width: 100%; font-size: 11px; color: #777; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ddd; 
+        }
+        .lr-sources-summary { 
+            cursor: pointer; color: #555; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 4px; outline: none; user-select: none;
+        }
+        .lr-sources-summary::-webkit-details-marker { display: none; }
+        .lr-sources-summary::after { content: '▼'; font-size: 8px; transition: transform 0.2s; margin-left: auto; }
+        .lr-sources-details[open] .lr-sources-summary::after { transform: rotate(180deg); }
+        .lr-sources-list { margin-top: 6px; line-height: 1.5; padding-left: 12px; word-break: break-all; }
 
         #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
@@ -134,19 +152,14 @@
         #lr-input { 
             flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px; 
             outline: none; font-size: 14px; transition: all 0.2s; background: #f9f9f9; 
-            font-family: inherit; resize: none; line-height: 1.4; 
+            font-family: inherit; line-height: 1.4; 
             max-height: 120px; min-height: 40px;
-            scrollbar-width: thin;
-            scrollbar-color: #ccc transparent;
             overflow-y: auto;
+            resize: none;
+            scrollbar-width: none;
         }
         #lr-input:focus { background: white; border-color: ${ACCENT_COLOR}; box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.2); }
-
-        /* Thin Scrollbar for Input */
-        #lr-input::-webkit-scrollbar { width: 4px; }
-        #lr-input::-webkit-scrollbar-track { background: transparent; }
-        #lr-input::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
-        #lr-input::-webkit-scrollbar-button { display: none; }
+        #lr-input::-webkit-scrollbar { display: none; }
         
         #lr-send { 
             background: ${ACCENT_COLOR}; color: white; border: none; border-radius: 50%; 
@@ -225,6 +238,7 @@
     const leaveDetailsBtn = document.getElementById('btn-leave-details');
 
     let isOpen = false;
+
     if (IS_DEMO) demoWarning.style.display = "block";
     if (localStorage.getItem("ranfie_agreed") === "true") legalOverlay.classList.add("hidden");
 
@@ -279,14 +293,25 @@
     }
 
     function formatText(text) {
+        if (!text) return "";
         let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        html = html.replace(/(https?:\/\/[^\s<>"']+)/g, (url) => {
+            const m = url.match(/^(.+?)([.,;:!?)\]]*)$/);
+            if (!m) return url;
+            const clean = m[1];
+            const trail = m[2];
+            return `<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${trail}`;
+        });
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
-        html = html.replace(/(<li>.*<\/li>)/s, "<ul>$1</ul>");
         html = html.replace(/\n/g, "<br>");
-        html = html.replace(/<br><ul>/g, "<ul>").replace(/<\/ul><br>/g, "</ul>");
-        html = html.replace(/<li><\/li>/g, ""); 
+        html = html.replace(/(<br>){2,}/g, "<br>");
+        html = html.replace(/<\/li><br><li>/g, "</li><li>");
+        html = html.replace(/(?:<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
+        html = html.replace(/<br><\/ul>/g, "</ul>");
+        html = html.replace(/<ul><br>/g, "<ul>");
+        html = html.replace(/<li><\/li>/g, "");
         return html;
     }
 
@@ -300,10 +325,16 @@
         if (role === 'bot') {
             bubbleHtml += `<div class="lr-msg-text">${formatText(text)}</div>`;
             if (sources && sources.length > 0) {
-                bubbleHtml += `<div class="lr-sources"><strong>Sources:</strong><br>${sources.join("<br>")}</div>`;
+                // NEW COLLAPSIBLE SOURCES
+                bubbleHtml += `
+                    <details class="lr-sources-details">
+                        <summary class="lr-sources-summary">Sources</summary>
+                        <div class="lr-sources-list">${sources.join("<br>")}</div>
+                    </details>
+                `;
             }
         } else {
-            bubbleHtml += `<div class="lr-msg-text">${text}</div>`;
+            bubbleHtml += `<div class="lr-msg-text">${formatText(text)}</div>`;
         }
         
         bubbleHtml += `<div class="lr-timestamp">${time}</div>`;
@@ -311,7 +342,8 @@
         
         row.innerHTML = innerHtml + bubbleHtml;
         messages.appendChild(row);
-        messages.scrollTop = messages.scrollHeight;
+        
+        return row; 
     }
 
     function saveChat() {
@@ -329,8 +361,18 @@
             chatLog.forEach(msg => {
                 renderMessage(msg.role, msg.content, msg.time, msg.sources);
             });
+            
+            const spacer = document.createElement('div');
+            spacer.className = 'lr-spacer';
+            messages.appendChild(spacer);
+
+            messages.scrollTop = messages.scrollHeight;
         } else {
             renderMessage('bot', 'Hi! How can I help you today?', getTime());
+            
+            const spacer = document.createElement('div');
+            spacer.className = 'lr-spacer';
+            messages.appendChild(spacer);
         }
     }
 
@@ -359,6 +401,7 @@
         renderMessage('bot', `Thank you, ${name}. I have sent your details to the reception team. They will call you shortly.`, getTime());
         chatLog.push({ role: 'assistant', content: `Thank you, ${name}. I have sent your details to the reception team. They will call you shortly.`, time: getTime() });
         saveChat();
+        messages.scrollTop = messages.scrollHeight;
     };
 
     async function sendMessage() {
@@ -366,7 +409,12 @@
         if (!text) return;
 
         const timeNow = getTime();
-        renderMessage('user', text, timeNow);
+        
+        let oldSpacer = document.querySelector('.lr-spacer');
+        if (oldSpacer) oldSpacer.remove();
+
+        const userRow = renderMessage('user', text, timeNow);
+        
         chatLog.push({ role: 'user', content: text, time: timeNow });
         saveChat();
 
@@ -378,13 +426,23 @@
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
-        botDiv.className = 'lr-msg bot lr-typing-bubble'; // Added special class
+        botDiv.className = 'lr-msg bot lr-typing-bubble';
         botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
-        messages.scrollTop = messages.scrollHeight;
 
+        let spacer = document.createElement('div');
+        spacer.className = 'lr-spacer';
+        spacer.style.minHeight = '50vh'; // Create temporary massive space to allow snapping
+        messages.appendChild(spacer);
+
+        // Snap the user's question lower so the last bit of the previous answer stays visible (like ChatGPT)
+        setTimeout(() => {
+            const targetScroll = userRow.offsetTop - 80; // Leaves ~80px of the previous message visible
+            messages.scrollTop = Math.max(0, targetScroll);
+        }, 20);
+        
         let accumulatedText = "";
         let currentSources = [];
         let isFirstChunk = true;
@@ -406,20 +464,37 @@
                     } else {
                         botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`;
                         if (currentSources.length > 0) {
-                            botDiv.innerHTML += `<div class="lr-sources"><strong>Sources:</strong><br>${currentSources.join("<br>")}</div>`;
+                            // NEW COLLAPSIBLE SOURCES
+                            botDiv.innerHTML += `
+                                <details class="lr-sources-details">
+                                    <summary class="lr-sources-summary">Sources</summary>
+                                    <div class="lr-sources-list">${currentSources.join("<br>")}</div>
+                                </details>
+                            `;
                         }
                         botDiv.innerHTML += `<div class="lr-timestamp">${timeBot}</div>`;
                     }
-                    messages.scrollTop = messages.scrollHeight;
+                    
+                    // Shrink the spacer back to normal size so there isn't a massive empty gap at the bottom!
+                    spacer.style.minHeight = '20px';
                 }
                 return;
             }
             isTyping = true;
-            const char = textQueue.shift();
-            accumulatedText += char;
+            
+            // Fast stream
+            let chunkSize = Math.max(1, Math.floor(textQueue.length / 10));
+            let chunk = "";
+            for (let i = 0; i < chunkSize && textQueue.length > 0; i++) {
+                chunk += textQueue.shift();
+            }
+            
+            accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
-            messages.scrollTop = messages.scrollHeight;
-            setTimeout(typeWriter, 15);
+            
+            // NO AUTO-SCROLL HERE. The screen stays exactly where the user asked the question.
+            
+            setTimeout(typeWriter, 10);
         }
 
         try {
@@ -452,7 +527,7 @@
                     } else if (event.type === "token") {
                         if (isFirstChunk) {
                             botDiv.innerHTML = ""; 
-                            botDiv.classList.remove('lr-typing-bubble'); // Remove class when text starts
+                            botDiv.classList.remove('lr-typing-bubble');
                             isFirstChunk = false;
                         }
                         for (let i = 0; i < event.data.length; i++) textQueue.push(event.data[i]);
@@ -467,10 +542,11 @@
                     input.disabled = false;
                     sendBtn.disabled = false;
                 }
-            }, 100);
+            }, 50);
 
         } catch (error) {
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
+            spacer.style.minHeight = '20px';
             input.disabled = false;
             sendBtn.disabled = false;
         }
