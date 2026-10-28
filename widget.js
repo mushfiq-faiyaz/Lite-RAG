@@ -67,6 +67,8 @@
             flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
+            /* Added scroll-behavior for smooth standard scrolling */
+            scroll-behavior: smooth; 
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -295,8 +297,14 @@
     const demoWarning = document.getElementById('lr-demo-warning');
 
     let isOpen = false;
+    let isNearBottom = true; // Tracks if user is scrolled to the bottom
 
     if (IS_DEMO) demoWarning.style.display = "block";
+
+    // Detect if the user scrolls up manually
+    messages.addEventListener('scroll', () => {
+        isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
+    });
 
     function openChat() {
         isOpen = true;
@@ -427,8 +435,6 @@
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
             
-            // No messages rendered. Chat area is empty behind the legal prompt.
-            
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
@@ -451,7 +457,6 @@
 
                 messages.scrollTop = messages.scrollHeight;
             } else {
-                // Fallback if session is empty but agreed is true
                 const timeNow = getTime();
                 const dateStr = new Date().toLocaleDateString('en-GB');
                 const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
@@ -485,20 +490,16 @@
         const dateStr = new Date().toLocaleDateString('en-GB');
         const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
         
-        // Wipe the chat area clean to start fresh
         messages.innerHTML = "";
         chatLog = [];
 
-        // 1. Add System Message (Permanent)
         chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
         renderMessage('system', systemMsg, timeNow);
 
-        // 2. Add Welcome Message right after
         const welcomeMsg = 'Hi! How can I help you today?';
         chatLog.push({ role: 'assistant', content: welcomeMsg, time: timeNow });
         renderMessage('bot', welcomeMsg, timeNow);
 
-        // 3. Add spacer
         const spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
         messages.appendChild(spacer);
@@ -562,14 +563,14 @@
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
 
+        // Standard spacer to push messages up
         let spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
-        spacer.style.minHeight = '50vh'; 
         messages.appendChild(spacer);
 
+        // Smooth scroll to bottom
         setTimeout(() => {
-            const targetScroll = userRow.offsetTop - 80; 
-            messages.scrollTop = Math.max(0, targetScroll);
+            messages.scrollTop = messages.scrollHeight;
         }, 20);
         
         let accumulatedText = "";
@@ -594,7 +595,7 @@
                         botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
                     }
                     
-                    spacer.style.minHeight = '20px';
+                    if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                 }
                 return;
             }
@@ -608,6 +609,9 @@
             
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
+            
+            // Smoothly follow the text down
+            if (isNearBottom) messages.scrollTop = messages.scrollHeight;
             
             setTimeout(typeWriter, 10);
         }
@@ -661,7 +665,6 @@
 
         } catch (error) {
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
-            spacer.style.minHeight = '20px';
             input.disabled = false;
             sendBtn.disabled = false;
         }
