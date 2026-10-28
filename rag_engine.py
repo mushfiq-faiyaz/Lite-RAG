@@ -13,10 +13,10 @@ COLLECTION_NAME = "client_knowledge"
 
 BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
 
-FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at 020 7766 7150 or email info@pallmalldental.co.uk. To book: {BOOKING_URL}"
-RANKING_MSG = f"All our dentists are highly qualified. You can read about our team here: https://www.pallmalldental.co.uk/meet-the-team/ To book: {BOOKING_URL}"
-HOURS_MSG = f"The clinic is open Monday to Friday from 8:30 am to 5:30 pm. We are closed on Saturdays and Sundays. We do offer late opening on Wednesdays, and weekend appointments can be arranged by prior arrangement. To book: call 020 7766 7150 or visit {BOOKING_URL}"
-LOCATION_MSG = f"Pall Mall Dental Clinic is located at 15 Pall Mall, London SW1Y 5LU. Dr Kaushal Soneji is the Principal Dentist there. To book an appointment, call 020 7766 7150, email info@pallmalldental.co.uk, or visit {BOOKING_URL}"
+FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at 020 7766 7150 or email info@pallmalldental.co.uk. To book: [Book online]({BOOKING_URL})"
+RANKING_MSG = f"All our dentists are highly qualified. You can read about our team here: https://www.pallmalldental.co.uk/meet-the-team/ To book: [Book online]({BOOKING_URL})"
+HOURS_MSG = f"The clinic is open Monday to Friday from 8:30 am to 5:30 pm. We are closed on Saturdays and Sundays. We do offer late opening on Wednesdays, and weekend appointments can be arranged by prior arrangement. To book: call 020 7766 7150 or [Book online]({BOOKING_URL})"
+LOCATION_MSG = f"Pall Mall Dental Clinic is located at 15 Pall Mall, London SW1Y 5LU. Dr Kaushal Soneji is the Principal Dentist there. To book an appointment, call 020 7766 7150, email info@pallmalldental.co.uk, or [Book online]({BOOKING_URL})"
 
 def rewrite_query(question: str, history: list) -> str:
     if not history: return question
@@ -76,7 +76,6 @@ def get_context(question: str, history: list):
     metadatas = results["metadatas"][0]
     distances = results["distances"][0]
 
-    # PURE PYTHON URL FILTER
     if is_pricing_query:
         print("[DEBUG] Pricing query detected. Locking search to dental-fees page.")
         filtered = [
@@ -87,8 +86,6 @@ def get_context(question: str, history: list):
             chunks = [x[0] for x in filtered]
             metadatas = [x[1] for x in filtered]
             distances = [x[2] for x in filtered]
-        else:
-            print("[DEBUG] Warning: Pricing query detected but no dental-fees chunks found in top results.")
 
     if not chunks:
         return None, [], search_query
@@ -104,11 +101,8 @@ def get_context(question: str, history: list):
     sources = []
     seen_urls = set()
 
-    # --- NEW SMART FILTER: Extract meaningful keywords from query ---
     stop_words = {"who", "is", "the", "a", "an", "what", "are", "tell", "me", "about", "of", "for", "where", "does", "work", "how", "much", "do", "you", "have", "can", "i", "your", "at", "on", "in", "to", "with", "and", "or", "any", "from", "by", "this", "that", "these", "those", "it", "they", "he", "she", "his", "her", "them", "their", "there", "here", "dr"}
-    # Get all clean words from the search query
     words = re.findall(r'\b\w+\b', search_query.lower())
-    # Keep only words longer than 2 chars that aren't stop words
     query_keywords = [w for w in words if w not in stop_words and len(w) > 2]
 
     for i, idx in enumerate(sorted_indices):
@@ -127,14 +121,11 @@ def get_context(question: str, history: list):
         if include_as_source and len(sources) < 2:
             source_url = meta.get('source', '')
             if source_url not in seen_urls:
-                # --- NEW SMART FILTER CHECK ---
-                # If we have specific keywords, ensure the chunk or URL actually contains at least one of them.
-                # This prevents Michaela's page from showing up when you search for Suneji.
                 if query_keywords:
                     chunk_lower = chunk.lower()
                     url_lower = source_url.lower()
                     if not any(kw in chunk_lower or kw in url_lower for kw in query_keywords):
-                        continue # Skip this source if it doesn't contain the words you asked for
+                        continue
                 
                 seen_urls.add(source_url)
                 page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"

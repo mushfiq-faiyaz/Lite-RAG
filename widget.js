@@ -10,7 +10,10 @@
     const ACCENT_COLOR = "#C0A060"; 
     
     const IS_DEMO = true; 
+    
+    // IMPORTANT: REPLACE THIS WITH YOUR REAL TERMS URL BEFORE GOING LIVE
     const TERMS_URL = "https://your-terms-link.com"; 
+    
     const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
     const CLINIC_EMAIL = "info@pallmalldental.co.uk";
 
@@ -25,7 +28,7 @@
 
     const style = document.createElement('style');
     style.innerHTML = `
-        #lr-widget-container * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        #lr-widget-container * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: normal; word-spacing: normal; }
         
         #lr-chat-btn {
             position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px;
@@ -58,19 +61,6 @@
         #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
         #lr-reset:hover, #lr-close:hover { opacity: 0.7; }
 
-        #lr-legal-overlay {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(255, 255, 255, 0.98); display: flex; flex-direction: column; align-items: center; justify-content: center;
-            padding: 24px; text-align: center; z-index: 10;
-        }
-        #lr-legal-overlay.hidden { display: none; }
-        .lr-legal-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; color: #1d1d1f; }
-        .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 20px; line-height: 1.5; }
-        .lr-demo-warning { font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; display: none; width: 100%; }
-        #lr-agree-btn { background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; margin-bottom: 12px; }
-        .lr-terms-link { font-size: 11px; color: #86868b; }
-        .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
-
         /* Chat Container */
         #lr-messages {
             position: relative;
@@ -94,13 +84,31 @@
         .lr-msg-row.user { justify-content: flex-end; }
         .lr-msg-row.bot { justify-content: flex-start; }
 
-        /* SLIM BUBBLE - footer (sources + time) sits in the bottom-right corner */
+        /* SYSTEM MESSAGE (WhatsApp style) */
+        .lr-system-msg-row {
+            display: flex; justify-content: center; width: 100%; margin: 4px 0;
+        }
+        .lr-system-msg {
+            background: #fef3c7;
+            color: #b45309;
+            font-size: 11px;
+            padding: 8px 12px;
+            border-radius: 8px;
+            text-align: center;
+            max-width: 90%;
+            line-height: 1.4;
+            font-weight: 500;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* SLIM BUBBLE */
         .lr-msg { 
             position: relative;
-            max-width: 85%; padding: 8px 12px 8px 14px; border-radius: 16px; font-size: 14px; line-height: 1.38; 
+            max-width: 85%; padding: 10px 14px 10px 14px; border-radius: 16px; font-size: 14px; 
+            line-height: 1.6;
             word-wrap: break-word; animation: lr-msgIn 0.2s ease-out; 
             display: block;
-            width: fit-content; /* Forces bubble to hug the text */
+            width: fit-content; 
         }
         @keyframes lr-msgIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
         
@@ -109,12 +117,11 @@
         
         .lr-msg-text { word-wrap: break-word; }
 
-        /* invisible spacer that reserves room for the footer on the last line */
         .lr-pad { display: inline-block; width: 40px; height: 1px; }
         .lr-pad.lr-has-src { width: 92px; }
 
-        .lr-msg.bot ul { margin: 4px 0 4px 0; padding-left: 16px; }
-        .lr-msg.bot li { margin: 0 0 2px 0; line-height: 1.3; }
+        .lr-msg.bot ul { margin: 6px 0 6px 0; padding-left: 18px; }
+        .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-all; }
 
         /* Typing indicator */
@@ -131,7 +138,7 @@
         .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* FOOTER (Sources + Timestamp) - bottom-right corner of the bubble */
+        /* FOOTER (Sources + Timestamp) */
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
             display: flex; align-items: center; gap: 8px;
@@ -168,7 +175,24 @@
         .lr-sources-list a:last-child { margin-bottom: 0; }
         .lr-sources-list a:hover { color: #333; text-decoration: underline; }
 
-        #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; }
+        /* INLINE LEGAL BOTTOM SHEET */
+        #lr-legal-container {
+            background: white; border-top: 1px solid #eee; padding: 16px;
+            display: none;
+        }
+        .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
+        .lr-demo-warning { font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
+        .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 16px; line-height: 1.5; }
+        #lr-inline-agree-btn { 
+            background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px; 
+            border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; 
+            width: 100%; margin-bottom: 10px; transition: filter 0.2s;
+        }
+        #lr-inline-agree-btn:hover { filter: brightness(0.9); }
+        .lr-terms-link { font-size: 11px; color: #86868b; text-align: center; display: block; }
+        .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
+
+        #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; border-top: 1px solid #eee; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
         .lr-btn-enquiry { background: #f0f0f0; color: #1d1d1f; border: 1px solid #ddd; }
         .lr-btn-enquiry:hover { background: #e0e0e0; }
@@ -225,19 +249,19 @@
                     <button id="lr-close">${iconClose}</button>
                 </div>
             </div>
+
+            <div id="lr-messages"></div>
             
-            <div id="lr-legal-overlay">
+            <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
                 <div class="lr-demo-warning" id="lr-demo-warning">Unofficial demo prepared by RanFie.</div>
                 <div class="lr-legal-text">
                     This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
                 </div>
-                <button id="lr-agree-btn">I Agree</button>
+                <button id="lr-inline-agree-btn">I Agree</button>
                 <div class="lr-terms-link"><a href="${TERMS_URL}" target="_blank">Terms of Service</a></div>
             </div>
 
-            <div id="lr-messages"></div>
-            
             <div id="lr-action-buttons">
                 <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Leave my details</button>
                 <a href="${BOOKING_URL}" target="_blank" class="lr-action-btn lr-btn-book">Book Appointment</a>
@@ -263,28 +287,23 @@
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
-    const legalOverlay = document.getElementById('lr-legal-overlay');
-    const agreeBtn = document.getElementById('lr-agree-btn');
-    const demoWarning = document.getElementById('lr-demo-warning');
     const leaveDetailsBtn = document.getElementById('btn-leave-details');
+
+    const legalContainer = document.getElementById('lr-legal-container');
+    const actionButtons = document.getElementById('lr-action-buttons');
+    const inputArea = document.getElementById('lr-input-area');
+    const demoWarning = document.getElementById('lr-demo-warning');
 
     let isOpen = false;
 
     if (IS_DEMO) demoWarning.style.display = "block";
-    if (localStorage.getItem("ranfie_agreed") === "true") legalOverlay.classList.add("hidden");
-
-    agreeBtn.onclick = () => {
-        localStorage.setItem("ranfie_agreed", "true");
-        legalOverlay.classList.add("hidden");
-        input.focus();
-    };
 
     function openChat() {
         isOpen = true;
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
-        if (window.innerWidth > 768) input.focus(); 
+        if (window.innerWidth > 768 && !input.disabled) input.focus(); 
     }
 
     function closeChat() {
@@ -326,13 +345,17 @@
     function formatText(text) {
         if (!text) return "";
         let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        html = html.replace(/(https?:\/\/[^\s<>"']+)/g, (url) => {
+        
+        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        
+        html = html.replace(/(?<!href=")(?<!">)(https?:\/\/[^\s<>"']+)/g, (url) => {
             const m = url.match(/^(.+?)([.,;:!?)\]]*)$/);
             if (!m) return url;
             const clean = m[1];
             const trail = m[2];
             return `<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${trail}`;
         });
+
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
@@ -346,7 +369,6 @@
         return html;
     }
 
-    // Builds the inside of a bubble: text + invisible pad + footer (sources + time) in the bottom-right corner
     function buildBubbleInner(role, text, time, sources) {
         const hasSrc = role === 'bot' && sources && sources.length > 0;
         let html = `<div class="lr-msg-text">${formatText(text)}<span class="lr-pad ${hasSrc ? 'lr-has-src' : ''}"></span></div>`;
@@ -370,6 +392,15 @@
     }
 
     function renderMessage(role, text, time, sources = []) {
+        // Render System Message (WhatsApp style)
+        if (role === 'system') {
+            const row = document.createElement('div');
+            row.className = 'lr-system-msg-row';
+            row.innerHTML = `<div class="lr-system-msg">${text}</div>`;
+            messages.appendChild(row);
+            return row;
+        }
+
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
         const avatar = role === 'user' ? '' : botAvatar;
@@ -384,29 +415,96 @@
 
     function loadChat() {
         messages.innerHTML = "";
+        
+        const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
         const saved = sessionStorage.getItem("ranfie_chat_log");
         
-        if (saved) {
-            chatLog = JSON.parse(saved);
-            conversationHistory = chatLog.map(msg => ({ role: msg.role, content: msg.content }));
+        if (!isAgreed) {
+            input.disabled = true;
+            sendBtn.disabled = true;
             
-            chatLog.forEach(msg => {
-                renderMessage(msg.role, msg.content, msg.time, msg.sources);
-            });
+            legalContainer.style.display = "block";
+            actionButtons.style.display = "none";
+            inputArea.style.display = "none";
             
-            const spacer = document.createElement('div');
-            spacer.className = 'lr-spacer';
-            messages.appendChild(spacer);
-
-            messages.scrollTop = messages.scrollHeight;
+            // No messages rendered. Chat area is empty behind the legal prompt.
+            
         } else {
-            renderMessage('bot', 'Hi! How can I help you today?', getTime());
+            legalContainer.style.display = "none";
+            actionButtons.style.display = "flex";
+            inputArea.style.display = "flex";
             
-            const spacer = document.createElement('div');
-            spacer.className = 'lr-spacer';
-            messages.appendChild(spacer);
+            input.disabled = false;
+            sendBtn.disabled = false;
+            
+            if (saved) {
+                chatLog = JSON.parse(saved);
+                conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+                
+                chatLog.forEach(msg => {
+                    renderMessage(msg.role, msg.content, msg.time, msg.sources);
+                });
+                
+                const spacer = document.createElement('div');
+                spacer.className = 'lr-spacer';
+                messages.appendChild(spacer);
+
+                messages.scrollTop = messages.scrollHeight;
+            } else {
+                // Fallback if session is empty but agreed is true
+                const timeNow = getTime();
+                const dateStr = new Date().toLocaleDateString('en-GB');
+                const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
+                
+                chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+                renderMessage('system', systemMsg, timeNow);
+
+                renderMessage('bot', 'Hi! How can I help you today?', timeNow);
+                chatLog.push({ role: 'assistant', content: 'Hi! How can I help you today?', time: timeNow });
+                
+                const spacer = document.createElement('div');
+                spacer.className = 'lr-spacer';
+                messages.appendChild(spacer);
+                saveChat();
+            }
         }
     }
+
+    document.getElementById('lr-inline-agree-btn').onclick = () => {
+        localStorage.setItem("ranfie_agreed", "true");
+        
+        legalContainer.style.display = "none";
+        actionButtons.style.display = "flex";
+        inputArea.style.display = "flex";
+        
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+        
+        const timeNow = getTime();
+        const dateStr = new Date().toLocaleDateString('en-GB');
+        const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
+        
+        // Wipe the chat area clean to start fresh
+        messages.innerHTML = "";
+        chatLog = [];
+
+        // 1. Add System Message (Permanent)
+        chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+        renderMessage('system', systemMsg, timeNow);
+
+        // 2. Add Welcome Message right after
+        const welcomeMsg = 'Hi! How can I help you today?';
+        chatLog.push({ role: 'assistant', content: welcomeMsg, time: timeNow });
+        renderMessage('bot', welcomeMsg, timeNow);
+
+        // 3. Add spacer
+        const spacer = document.createElement('div');
+        spacer.className = 'lr-spacer';
+        messages.appendChild(spacer);
+
+        saveChat();
+    };
 
     loadChat();
 
@@ -417,7 +515,7 @@
         loadChat();
         input.value = "";
         input.style.height = 'auto'; 
-        input.focus();
+        if (!input.disabled) input.focus();
     };
 
     leaveDetailsBtn.onclick = () => {
@@ -466,12 +564,11 @@
 
         let spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
-        spacer.style.minHeight = '50vh'; // Create temporary massive space to allow snapping
+        spacer.style.minHeight = '50vh'; 
         messages.appendChild(spacer);
 
-        // Snap the user's question lower so the last bit of the previous answer stays visible (like ChatGPT)
         setTimeout(() => {
-            const targetScroll = userRow.offsetTop - 80; // Leaves ~80px of the previous message visible
+            const targetScroll = userRow.offsetTop - 80; 
             messages.scrollTop = Math.max(0, targetScroll);
         }, 20);
         
@@ -489,7 +586,7 @@
                     const timeBot = getTime();
                     chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
                     saveChat();
-                    conversationHistory = chatLog.map(msg => ({ role: msg.role, content: msg.content }));
+                    conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
                     
                     if (accumulatedText.trim() === "") {
                         botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
@@ -497,14 +594,12 @@
                         botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
                     }
                     
-                    // Shrink the spacer back to normal size so there isn't a massive empty gap at the bottom!
                     spacer.style.minHeight = '20px';
                 }
                 return;
             }
             isTyping = true;
             
-            // Fast stream
             let chunkSize = Math.max(1, Math.floor(textQueue.length / 10));
             let chunk = "";
             for (let i = 0; i < chunkSize && textQueue.length > 0; i++) {
@@ -513,8 +608,6 @@
             
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
-            
-            // NO AUTO-SCROLL HERE. The screen stays exactly where the user asked the question.
             
             setTimeout(typeWriter, 10);
         }
