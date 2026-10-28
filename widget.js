@@ -28,7 +28,6 @@
 
     const style = document.createElement('style');
     style.innerHTML = `
-        /* FIXED: Disabled the ugly mobile blue tap highlight globally for the widget */
         #lr-widget-container * { 
             box-sizing: border-box; 
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
@@ -45,7 +44,6 @@
             box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
             transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; z-index: 999999;
         }
-        /* FIXED: Modern press effect for the chat button */
         #lr-chat-btn:active { transform: scale(0.92); opacity: 0.8; }
         #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); }
         #lr-chat-btn svg { transition: transform 0.3s ease; }
@@ -237,18 +235,40 @@
             width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
             flex-shrink: 0; margin-bottom: 2px; transition: transform 0.1s, opacity 0.2s;
         }
-        /* FIXED: Modern press effect for send button */
         #lr-send:active { transform: scale(0.9); opacity: 0.8; }
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
         #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; }
         .lr-warning-text { color: #d97706; font-weight: 600; }
+
+        /* CUSTOM CONFIRMATION MODAL */
+        #lr-confirm-modal {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center;
+            z-index: 50; border-radius: 18px;
+        }
+        .lr-modal-content {
+            background: white; padding: 24px; border-radius: 16px;
+            width: 85%; max-width: 320px; text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: lr-msgIn 0.2s ease-out;
+        }
+        .lr-modal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
+        .lr-modal-text { font-size: 13px; color: #666; margin-bottom: 20px; line-height: 1.5; }
+        .lr-modal-actions { display: flex; gap: 10px; }
+        .lr-modal-btn { flex: 1; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+        .lr-btn-cancel { background: #f0f0f0; color: #333; }
+        .lr-btn-cancel:active { background: #e0e0e0; transform: scale(0.96); }
+        .lr-btn-confirm { background: #ef4444; color: white; } 
+        .lr-btn-confirm:active { background: #dc2626; transform: scale(0.96); }
         
         @media (max-width: 480px) {
             #lr-chat-window { width: calc(100vw - 24px); right: 12px; bottom: 75px; height: calc(100dvh - 100px); max-height: none; border-radius: 16px; }
             #lr-chat-btn { width: 46px; height: 46px; bottom: 16px; right: 16px; }
             .lr-msg { max-width: 88%; }
             #lr-input { font-size: 16px; }
+            #lr-confirm-modal { border-radius: 16px; }
         }
     `;
     document.head.appendChild(style);
@@ -269,6 +289,17 @@
             </div>
 
             <div id="lr-messages"></div>
+
+            <div id="lr-confirm-modal">
+                <div class="lr-modal-content">
+                    <div class="lr-modal-title">Start over?</div>
+                    <div class="lr-modal-text">This will permanently clear your current chat history.</div>
+                    <div class="lr-modal-actions">
+                        <button id="lr-confirm-cancel" class="lr-modal-btn lr-btn-cancel">Cancel</button>
+                        <button id="lr-confirm-yes" class="lr-modal-btn lr-btn-confirm">Yes, start over</button>
+                    </div>
+                </div>
+            </div>
             
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
@@ -311,6 +342,10 @@
     const actionButtons = document.getElementById('lr-action-buttons');
     const inputArea = document.getElementById('lr-input-area');
     const demoWarning = document.getElementById('lr-demo-warning');
+
+    const confirmModal = document.getElementById('lr-confirm-modal');
+    const confirmCancel = document.getElementById('lr-confirm-cancel');
+    const confirmYes = document.getElementById('lr-confirm-yes');
 
     let isOpen = false;
     let isNearBottom = true;
@@ -524,6 +559,22 @@
     loadChat();
 
     resetBtn.onclick = () => {
+        confirmModal.style.display = 'flex';
+    };
+
+    confirmCancel.onclick = () => {
+        confirmModal.style.display = 'none';
+    };
+
+    // NEW: Clicking the blurred background dismisses the modal (behaves like cancel)
+    confirmModal.addEventListener('click', (e) => {
+        if (e.target === confirmModal) {
+            confirmModal.style.display = 'none';
+        }
+    });
+
+    confirmYes.onclick = () => {
+        confirmModal.style.display = 'none';
         sessionStorage.removeItem("ranfie_chat_log");
         chatLog = [];
         conversationHistory = [];
