@@ -28,14 +28,25 @@
 
     const style = document.createElement('style');
     style.innerHTML = `
-        #lr-widget-container * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; letter-spacing: normal; word-spacing: normal; }
+        /* FIXED: Disabled the ugly mobile blue tap highlight globally for the widget */
+        #lr-widget-container * { 
+            box-sizing: border-box; 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; 
+            -webkit-font-smoothing: antialiased; 
+            letter-spacing: normal; 
+            word-spacing: normal;
+            -webkit-tap-highlight-color: transparent; 
+            outline: none;
+        }
         
         #lr-chat-btn {
             position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px;
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: 2px solid ${ACCENT_COLOR}; cursor: pointer;
             box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
-            transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); z-index: 999999;
+            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; z-index: 999999;
         }
+        /* FIXED: Modern press effect for the chat button */
+        #lr-chat-btn:active { transform: scale(0.92); opacity: 0.8; }
         #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); }
         #lr-chat-btn svg { transition: transform 0.3s ease; }
         #lr-chat-btn.lr-active svg { transform: rotate(90deg); }
@@ -58,7 +69,8 @@
         }
         
         .lr-header-actions { display: flex; gap: 12px; align-items: center; }
-        #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; }
+        #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s, transform 0.2s; }
+        #lr-reset:active, #lr-close:active { transform: scale(0.9); }
         #lr-reset:hover, #lr-close:hover { opacity: 0.7; }
 
         /* Chat Container */
@@ -67,7 +79,6 @@
             flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
-            /* Added scroll-behavior for smooth standard scrolling */
             scroll-behavior: smooth; 
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
@@ -86,7 +97,7 @@
         .lr-msg-row.user { justify-content: flex-end; }
         .lr-msg-row.bot { justify-content: flex-start; }
 
-        /* SYSTEM MESSAGE (WhatsApp style) */
+        /* SYSTEM MESSAGE */
         .lr-system-msg-row {
             display: flex; justify-content: center; width: 100%; margin: 4px 0;
         }
@@ -140,7 +151,7 @@
         .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* FOOTER (Sources + Timestamp) */
+        /* FOOTER */
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
             display: flex; align-items: center; gap: 8px;
@@ -188,8 +199,9 @@
         #lr-inline-agree-btn { 
             background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px; 
             border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; 
-            width: 100%; margin-bottom: 10px; transition: filter 0.2s;
+            width: 100%; margin-bottom: 10px; transition: filter 0.2s, transform 0.1s;
         }
+        #lr-inline-agree-btn:active { transform: scale(0.97); }
         #lr-inline-agree-btn:hover { filter: brightness(0.9); }
         .lr-terms-link { font-size: 11px; color: #86868b; text-align: center; display: block; }
         .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
@@ -197,8 +209,10 @@
         #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; border-top: 1px solid #eee; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
         .lr-btn-enquiry { background: #f0f0f0; color: #1d1d1f; border: 1px solid #ddd; }
+        .lr-btn-enquiry:active { transform: scale(0.96); background: #e0e0e0; }
         .lr-btn-enquiry:hover { background: #e0e0e0; }
         .lr-btn-book { background: ${ACCENT_COLOR}; color: white; }
+        .lr-btn-book:active { transform: scale(0.96); }
         .lr-btn-book:hover { filter: brightness(0.9); }
 
         #lr-input-area { 
@@ -221,8 +235,10 @@
         #lr-send { 
             background: ${ACCENT_COLOR}; color: white; border: none; border-radius: 50%; 
             width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; 
-            flex-shrink: 0; margin-bottom: 2px;
+            flex-shrink: 0; margin-bottom: 2px; transition: transform 0.1s, opacity 0.2s;
         }
+        /* FIXED: Modern press effect for send button */
+        #lr-send:active { transform: scale(0.9); opacity: 0.8; }
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
         #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; }
@@ -297,11 +313,10 @@
     const demoWarning = document.getElementById('lr-demo-warning');
 
     let isOpen = false;
-    let isNearBottom = true; // Tracks if user is scrolled to the bottom
+    let isNearBottom = true;
 
     if (IS_DEMO) demoWarning.style.display = "block";
 
-    // Detect if the user scrolls up manually
     messages.addEventListener('scroll', () => {
         isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
     });
@@ -400,7 +415,6 @@
     }
 
     function renderMessage(role, text, time, sources = []) {
-        // Render System Message (WhatsApp style)
         if (role === 'system') {
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
@@ -563,12 +577,10 @@
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
 
-        // Standard spacer to push messages up
         let spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
         messages.appendChild(spacer);
 
-        // Smooth scroll to bottom
         setTimeout(() => {
             messages.scrollTop = messages.scrollHeight;
         }, 20);
@@ -610,7 +622,6 @@
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
             
-            // Smoothly follow the text down
             if (isNearBottom) messages.scrollTop = messages.scrollHeight;
             
             setTimeout(typeWriter, 10);
