@@ -19,7 +19,7 @@
 
     let chatLog = []; 
     let conversationHistory = [];
-    let isTypingGreeting = false; // Prevents double typing on open
+    let isTypingGreeting = false; 
 
     const iconChat = `<svg viewBox="0 0 24 24" fill="${ACCENT_COLOR}" style="width:24px; height:24px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
     const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.5" stroke-linecap="round" style="width:20px; height:20px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
@@ -363,7 +363,6 @@
         btn.innerHTML = iconClose;
         btn.classList.add('lr-active');
         
-        // If returning user, type greeting when they open the chat
         const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
         const saved = sessionStorage.getItem("ranfie_chat_log");
         
@@ -467,7 +466,14 @@
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
             row.innerHTML = `<div class="lr-system-msg">${text}</div>`;
-            messages.appendChild(row);
+            
+            // Ensure system message inserts before the spacer
+            const spacer = document.querySelector('.lr-spacer');
+            if (spacer) {
+                messages.insertBefore(row, spacer);
+            } else {
+                messages.appendChild(row);
+            }
             return row;
         }
 
@@ -475,7 +481,14 @@
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
         const avatar = role === 'user' ? '' : botAvatar;
         row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources)}</div>`;
-        messages.appendChild(row);
+        
+        // Ensure chat messages insert before the spacer
+        const spacer = document.querySelector('.lr-spacer');
+        if (spacer) {
+            messages.insertBefore(row, spacer);
+        } else {
+            messages.appendChild(row);
+        }
         return row;
     }
 
@@ -487,7 +500,6 @@
     function simulateBotTyping(text) {
         const timeNow = getTime();
         
-        // Save to log immediately so it persists
         chatLog.push({ role: 'assistant', content: text, time: timeNow });
         saveChat();
         conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
@@ -499,13 +511,19 @@
         botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
-        messages.appendChild(botRow);
+        
+        // Insert the typing bubble BEFORE the spacer
+        const spacer = document.querySelector('.lr-spacer');
+        if (spacer) {
+            messages.insertBefore(botRow, spacer);
+        } else {
+            messages.appendChild(botRow);
+        }
         
         setTimeout(() => {
             if (isNearBottom) messages.scrollTop = messages.scrollHeight;
         }, 20);
 
-        // Delay before typing starts to feel natural
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
             botDiv.innerHTML = '';
@@ -521,12 +539,11 @@
                     i++;
                 } else {
                     clearInterval(interval);
-                    // Use buildBubbleInner to add the correct structure (timestamp, etc)
                     botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
                     if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                 }
-            }, 25); // 25ms per character for a smooth but quick typing effect
-        }, 800); // 800ms pause (shows the typing dots first)
+            }, 25); 
+        }, 800); 
     }
 
     function loadChat() {
@@ -543,6 +560,10 @@
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
             
+            const spacer = document.createElement('div');
+            spacer.className = 'lr-spacer';
+            messages.appendChild(spacer);
+            
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
@@ -555,28 +576,29 @@
                 chatLog = JSON.parse(saved);
                 conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
                 
-                chatLog.forEach(msg => {
-                    renderMessage(msg.role, msg.content, msg.time, msg.sources);
-                });
-                
+                // Create spacer FIRST so messages insert above it
                 const spacer = document.createElement('div');
                 spacer.className = 'lr-spacer';
                 messages.appendChild(spacer);
+                
+                chatLog.forEach(msg => {
+                    renderMessage(msg.role, msg.content, msg.time, msg.sources);
+                });
 
                 messages.scrollTop = messages.scrollHeight;
             } else {
-                // If no saved chat, just render the system message. Do NOT trigger typing yet.
                 const timeNow = getTime();
                 const dateStr = new Date().toLocaleDateString('en-GB');
                 const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
                 
-                chatLog = []; // Reset chatLog just in case
-                chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
-                renderMessage('system', systemMsg, timeNow);
-
+                // Create spacer FIRST so messages insert above it
                 const spacer = document.createElement('div');
                 spacer.className = 'lr-spacer';
                 messages.appendChild(spacer);
+                
+                chatLog = []; 
+                chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+                renderMessage('system', systemMsg, timeNow);
             }
         }
     }
@@ -596,16 +618,16 @@
         const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
         
         messages.innerHTML = "";
-        chatLog = [];
-
-        chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
-        renderMessage('system', systemMsg, timeNow);
-
+        
+        // Create spacer FIRST
         const spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
         messages.appendChild(spacer);
+        
+        chatLog = [];
+        chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+        renderMessage('system', systemMsg, timeNow);
 
-        // User is looking right at it, so trigger the typing immediately
         isTypingGreeting = true;
         simulateBotTyping('Hi! How can I help you today?');
     };
@@ -635,7 +657,6 @@
         
         loadChat(); 
         
-        // Trigger typing again for the fresh start
         isTypingGreeting = true;
         simulateBotTyping('Hi! How can I help you today?');
         
@@ -685,10 +706,11 @@
         botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
-        messages.appendChild(botRow);
-
+        
+        // Add new spacer at the end
         let spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
+        messages.appendChild(botRow);
         messages.appendChild(spacer);
 
         setTimeout(() => {
