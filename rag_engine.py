@@ -1,10 +1,8 @@
 import os
 import datetime
 import chromadb
-import re
-import difflib
 from dotenv import load_dotenv
-from rank_bm25 import BM25Okapi
+from client_config import SYSTEM_PROMPT
 from llm_client import call_llm, stream_llm
 
 load_dotenv()
@@ -14,130 +12,205 @@ COLLECTION_NAME = "client_knowledge"
 
 BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
 
-FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at 020 7766 7150 or email info@pallmalldental.co.uk. To book: [Book online]({BOOKING_URL})"
+FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at 020 7766 7150 or email info@pallmalldental.co.uk. To book: {BOOKING_URL}"
+RANKING_MSG = f"All our dentists are highly qualified. You can read about our team here: https://www.pallmalldental.co.uk/meet-the-team/ To book: {BOOKING_URL}"
+HOURS_MSG = f"The clinic is open Monday to Friday from 8:30 am to 5:30 pm. We are closed on Saturdays and Sundays. We do offer late opening on Wednesdays, and weekend appointments can be arranged by prior arrangement. To book: call 020 7766 7150 or visit {BOOKING_URL}"
+LOCATION_MSG = f"Pall Mall Dental Clinic is located at 15 Pall Mall, London SW1Y 5LU. Dr Kaushal Soneji is the Principal Dentist there. To book an appointment, call 020 7766 7150, email info@pallmalldental.co.uk, or visit {BOOKING_URL}"
 
-# WE ARE HARDCODING THE PROMPT HERE TO BYPASS CACHE ISSUES
-STRICT_PROMPT = """You are a helpful AI assistant for Pall Mall Dental. 
-Answer the user's question directly using the context provided.
-DO NOT ASK THE USER TO CLARIFY THEIR QUESTION. 
-If the context mentions a specific staff member, tell the user about them. 
-If the context contains pricing, tell the user the pricing. 
-Be concise and factual."""
-
-# --- HYBRID SEARCH SETUP ---
-_bm25 = None
-_all_docs = []
-_all_metadatas = []
-_all_ids = []
-
-try:
-    _client = chromadb.PersistentClient(path=DB_DIR)
-    _collection = _client.get_collection(name=COLLECTION_NAME)
-    _all_results = _collection.get()
-    _all_docs = _all_results['documents']
-    _all_metadatas = _all_results['metadatas']
-    _all_ids = _all_results['ids']
+def rewrite_query(question: str, history: list) -> str:
+    if not history: return question
+    question_lower = question.lower()
+    pronouns = ["he", "she", "it", "they", "him", "her", "that", "this", "those", "these", "them"]
+    has_pronoun = any(word in question_lower.split() for word in pronouns)
+    is_followup = any(phrase in question_lower for phrase in ["what about", "how about", "and for", "what else"])
     
-    _tokenized_corpus = [doc.lower().split(" ") for doc in _all_docs]
-    _bm25 = BM25Okapi(_tokenized_corpus)
-    print(f"✅ BM25 Index built for {len(_all_docs)} chunks.")
-except Exception as e:
-    print(f"❌ Failed to build index: {e}")
+    # Catch very short, misspelled names or fragments (e.g., "sunj?", "dr k", "viners")
+    is_short_typo = len(question.split()) <= 2 and question_lower not in ["hello", "hi", "hey", "thanks", "ok", "yes", "no", "bye"]
 
-# BULLETPROOF TYPO FIXER
-def fix_typos(text):
-    text = text.lower()
-    replacements = {
-        "suneji": "soneji",
-        "sunj": "soneji",
-        "sonny": "soneji",
-        "viners": "veneers",
-        "invisaling": "invisalign"
-    }
-    for bad_word, good_word in replacements.items():
-        text = text.replace(bad_word, good_word)
-    return text
+    if not has_pronoun and not is_followup and not is_short_typo: return question
+
+    history_text = ""
+    for msg in history[-4:]:
+        role = "User" if msg["role"] == "user" else "Assistant"
+        history_text += f"{role}: {msg['content']}\n"
+        
+    prompt = f"""Rewrite the user's follow-up question into a standalone question using the conversation history. 
+If the follow-up uses a pronoun like "he", "she", or "that", look at the Assistant's LAST message to find the specific name and rewrite the question to use that name.
+If the user's message is a very short typo or fragment (like "sunj?"), look at the history to figure out which name or topic they are referring to and rewrite it as a full question.
+Example 1:
+History: User: Who is Dr Soneji? Assistant: Dr Soneji is...
+Follow-up: Where does he work?
+Standalone: Where does Dr Soneji work?
+Example 2:
+History: User: Who is Dr Soneji? Assistant: Dr Soneji is...
+Follow-up: sunj?
+Standalone: Tell me about Dr Soneji.
+
+History:
+{history_text}
+
+Follow-up: {question}
+Standalone:"""
+    try:
+        return call_llm(prompt, provider="groq", max_tokens=50).strip()
+    except: return question
 
 def get_context(question: str, history: list):
-    search_query = fix_typos(question)
-    print(f"\n[DEBUG] User asked: '{question}' | Searching for: '{search_query}'")
+    search_query = rewrite_query(question, history)
+    print(f"\n[DEBUG] User asked: {question} | Search: '{search_query}'")
 
-    question_lower = search_query.lower()
-    pricing_keywords = ["price", "pricing", "cost", "fee", "how much", "veneers", "invisalign"]
-    is_pricing_query = any(kw in question_lower for kw in pricing_keywords)
-
-    candidates = {}
-
-    # 1. VECTOR SEARCH
+    client = chromadb.PersistentClient(path=DB_DIR)
     try:
-        vector_results = _collection.query(query_texts=[search_query], n_results=10)
-        for i, doc_id in enumerate(vector_results["ids"][0]):
-            candidates[doc_id] = {
-                "id": doc_id,
-                "chunk": vector_results["documents"][0][i],
-                "meta": vector_results["metadatas"][0][i],
-                "dist": vector_results["distances"][0][i],
-                "bm25": 0.0
-            }
-    except Exception:
-        pass
-
-    # 2. BM25 SEARCH
-    if _bm25:
-        tokenized_query = search_query.lower().split(" ")
-        clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
-        
-        doc_scores = _bm25.get_scores(clean_query)
-        top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:10]
-        
-        for idx in top_bm25_indices:
-            doc_id = _all_ids[idx]
-            score = doc_scores[idx]
-            if doc_id in candidates:
-                candidates[doc_id]["bm25"] = score
-            else:
-                candidates[doc_id] = {
-                    "id": doc_id,
-                    "chunk": _all_docs[idx],
-                    "meta": _all_metadatas[idx],
-                    "dist": 2.0,
-                    "bm25": score
-                }
-
-    if is_pricing_query:
-        candidates = {k: v for k, v in candidates.items() if "dental-fees" in v["meta"].get("source", "") or "price" in v["meta"].get("source", "").lower()}
-
-    if not candidates:
+        collection = client.get_collection(name=COLLECTION_NAME)
+    except:
         return None, [], search_query
 
-    combined_list = list(candidates.values())
-    combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
+    question_lower = question.lower()
+    pricing_keywords = ["price", "pricing", "pricings", "cost", "fee", "how much", "viners", "veneers", "invisalign"]
+    is_pricing_query = any(kw in question_lower for kw in pricing_keywords)
 
+    num_chunks = 15 if is_pricing_query else (8 if len(search_query.split()) < 5 else 5)
+    
+    results = collection.query(query_texts=[search_query], n_results=num_chunks)
+    chunks = results["documents"][0]
+    metadatas = results["metadatas"][0]
+    distances = results["distances"][0]
+
+    # PURE PYTHON URL FILTER
+    if is_pricing_query:
+        print("[DEBUG] Pricing query detected. Locking search to dental-fees page.")
+        filtered = [
+            (c, m, d) for c, m, d in zip(chunks, metadatas, distances)
+            if "dental-fees" in m.get("source", "")
+        ]
+        if filtered:
+            chunks = [x[0] for x in filtered]
+            metadatas = [x[1] for x in filtered]
+            distances = [x[2] for x in filtered]
+        else:
+            print("[DEBUG] Warning: Pricing query detected but no dental-fees chunks found in top results.")
+
+    if not chunks:
+        return None, [], search_query
+
+    if not is_pricing_query:
+        if not distances or min(distances) > 2.5:
+            return None, [], search_query
+
+    # NEW SOURCE LOGIC: Only show the best matching chunks
+    sorted_indices = sorted(range(len(distances)), key=lambda i: distances[i])
+    best_dist = distances[sorted_indices[0]]
+    
     context_text = ""
     sources = []
     seen_urls = set()
 
-    for item in combined_list[:3]: # Take top 3 chunks
-        chunk = item["chunk"]
-        meta = item["meta"]
+    for i, idx in enumerate(sorted_indices):
+        chunk = chunks[idx]
+        meta = metadatas[idx]
+        dist = distances[idx]
+        
         context_text += f"\n---\n{chunk}\n"
 
-        source_url = meta.get('source', '')
-        if source_url not in seen_urls and len(sources) < 2:
-            seen_urls.add(source_url)
-            page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
-            sources.append(f"{source_url} ({page_info})")
+        # Only show as a source if it's within 0.4 distance of the absolute best match, OR if it's a pricing query
+        include_as_source = False
+        if is_pricing_query and "dental-fees" in meta.get("source", ""):
+            include_as_source = True
+        elif dist <= best_dist + 0.4 and dist < 2.2:
+            include_as_source = True
+
+        if include_as_source and len(sources) < 2: # Max 2 sources
+            source_url = meta.get('source', '')
+            if source_url not in seen_urls:
+                seen_urls.add(source_url)
+                page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
+                sources.append(f"{source_url} ({page_info})")
+
+    # Safety net: if nothing qualified but we do have context, show the top hit
+    if not sources and chunks:
+        meta = metadatas[sorted_indices[0]]
+        page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
+        sources.append(f"{meta['source']} ({page_info})")
 
     return context_text, sources, search_query
+
+def ask_bot(question: str, history: list = None):
+    if history is None: history = []
+    question_lower = question.lower()
+    
+    if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]): return {"answer": LOCATION_MSG, "sources": []}
+    if any(w in question_lower for w in ["hour", "open", "close", "saturday", "sunday", "weekend", "time", "what about sunday"]): return {"answer": HOURS_MSG, "sources": []}
+    if any(w in question_lower for w in ["best", "top", "most famous", "most honored", "most experienced", "recommended", "who should i see"]): return {"answer": RANKING_MSG, "sources": []}
+    
+    emergency_keywords = ["bleed", "severe pain", "knock", "emergency", "swell", "broken tooth", "fracture", "excruciating", "can't swallow", "trouble swallowing", "can't breathe"]
+    if any(keyword in question_lower for keyword in emergency_keywords):
+        return {"answer": "This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.", "sources": []}
+
+    summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
+    if any(w in question_lower for w in summary_keywords):
+        if not history:
+            return {"answer": "There is no conversation history to summarize yet.", "sources": []}
+        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
+        prompt = f"Summarize this conversation briefly:\n{history_text}"
+        try:
+            answer = call_llm(prompt, provider="groq")
+            return {"answer": answer, "sources": []}
+        except:
+            return {"answer": "I'm sorry, I couldn't summarize the conversation.", "sources": []}
+
+    context_text, sources, search_query = get_context(question, history)
+    if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
+
+    today_date = datetime.datetime.now().strftime("%B %d, %Y")
+    final_prompt = f"Today's date is exactly {today_date}.\n\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}"
+
+    try:
+        answer = call_llm(final_prompt, provider="groq")
+    except Exception:
+        try:
+            answer = call_llm(final_prompt, provider="openrouter")
+        except Exception as e:
+            return {"answer": "Sorry, the AI service is currently unavailable.", "sources": [], "error": str(e)}
+
+    if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
+        return {"answer": FALLBACK_MSG, "sources": []}
+    return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
     if history is None: history = []
     question_lower = question.lower()
     
-    # HARDCODED FALLBACKS
-    if any(w in question_lower for w in ["hour", "open", "close", "saturday", "sunday", "weekend", "time"]):
+    if any(w in question_lower for w in ["where does he work", "where is the clinic", "address", "location", "where are you"]):
         yield {"type": "sources", "data": []}
-        yield {"type": "token", "data": f"The clinic is open Monday to Friday from 8:30 am to 5:30 pm. To book: [Book online]({BOOKING_URL})"}
+        yield {"type": "token", "data": LOCATION_MSG}
+        return
+    if any(w in question_lower for w in ["hour", "open", "close", "saturday", "sunday", "weekend", "time", "what about sunday"]):
+        yield {"type": "sources", "data": []}
+        yield {"type": "token", "data": HOURS_MSG}
+        return
+    if any(w in question_lower for w in ["best", "top", "most famous", "most honored", "most experienced", "recommended", "who should i see"]):
+        yield {"type": "sources", "data": []}
+        yield {"type": "token", "data": RANKING_MSG}
+        return
+    emergency_keywords = ["bleed", "severe pain", "knock", "emergency", "swell", "broken tooth", "fracture", "excruciating", "can't swallow", "trouble swallowing", "can't breathe"]
+    if any(keyword in question_lower for keyword in emergency_keywords):
+        yield {"type": "sources", "data": []}
+        yield {"type": "token", "data": "This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150."}
+        return
+
+    summary_keywords = ["summary of", "summarize", "summarise", "above messages", "what did we talk about"]
+    if any(w in question_lower for w in summary_keywords):
+        yield {"type": "sources", "data": []}
+        if not history:
+            yield {"type": "token", "data": "There is no conversation history to summarize yet."}
+            return
+        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
+        prompt = f"Summarize this conversation briefly:\n{history_text}"
+        try:
+            for token in stream_llm(prompt, provider="groq"):
+                yield {"type": "token", "data": token}
+        except:
+            yield {"type": "token", "data": "I'm sorry, I couldn't summarize the conversation."}
         return
 
     context_text, sources, search_query = get_context(question, history)
@@ -149,16 +222,7 @@ def stream_bot(question: str, history: list = None):
     yield {"type": "sources", "data": sources}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
-    
-    # ULTRA-STRICT PROMPT
-    final_prompt = f"""Today's date is {today_date}.
-{STRICT_PROMPT}
-
-Context:
-{context_text}
-
-User Question: {search_query}
-Direct Answer:"""
+    final_prompt = f"Today's date is exactly {today_date}.\n\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}"
 
     try:
         for token in stream_llm(final_prompt, provider="groq"):
@@ -169,7 +233,3 @@ Direct Answer:"""
                 yield {"type": "token", "data": token}
         except Exception as e2:
             yield {"type": "token", "data": " [Sorry, the AI service is temporarily down.]"}
-
-def ask_bot(question: str, history: list = None):
-    # This is not used by the widget, but keeping it for safety
-    return {"answer": FALLBACK_MSG, "sources": []}
