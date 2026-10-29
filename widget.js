@@ -1,8 +1,8 @@
 (function() {
     // ==========================================
-    // CONFIGURATION   https://lite-rag.onrender.com/chat/stream
+    // CONFIGURATION
     // ==========================================
-    const API_URL = "http://127.0.0.1:8000/chat/stream"; // Your Render URL
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO YOUR LIVE RENDER URL
     const AUTH_TOKEN = "my_secret_token_123";
     const CLIENT_NAME = "Pall Mall Dental";
     
@@ -467,7 +467,6 @@
             row.className = 'lr-system-msg-row';
             row.innerHTML = `<div class="lr-system-msg">${text}</div>`;
             
-            // Ensure system message inserts before the spacer
             const spacer = document.querySelector('.lr-spacer');
             if (spacer) {
                 messages.insertBefore(row, spacer);
@@ -482,7 +481,6 @@
         const avatar = role === 'user' ? '' : botAvatar;
         row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources)}</div>`;
         
-        // Ensure chat messages insert before the spacer
         const spacer = document.querySelector('.lr-spacer');
         if (spacer) {
             messages.insertBefore(row, spacer);
@@ -496,7 +494,6 @@
         sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog));
     }
 
-    // Simulates the bot typing out a message
     function simulateBotTyping(text) {
         const timeNow = getTime();
         
@@ -512,7 +509,6 @@
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         
-        // Insert the typing bubble BEFORE the spacer
         const spacer = document.querySelector('.lr-spacer');
         if (spacer) {
             messages.insertBefore(botRow, spacer);
@@ -576,7 +572,6 @@
                 chatLog = JSON.parse(saved);
                 conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
                 
-                // Create spacer FIRST so messages insert above it
                 const spacer = document.createElement('div');
                 spacer.className = 'lr-spacer';
                 messages.appendChild(spacer);
@@ -591,7 +586,6 @@
                 const dateStr = new Date().toLocaleDateString('en-GB');
                 const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
                 
-                // Create spacer FIRST so messages insert above it
                 const spacer = document.createElement('div');
                 spacer.className = 'lr-spacer';
                 messages.appendChild(spacer);
@@ -619,7 +613,6 @@
         
         messages.innerHTML = "";
         
-        // Create spacer FIRST
         const spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
         messages.appendChild(spacer);
@@ -707,7 +700,6 @@
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         
-        // Add new spacer at the end
         let spacer = document.createElement('div');
         spacer.className = 'lr-spacer';
         messages.appendChild(botRow);

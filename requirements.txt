@@ -8,4 +8,5 @@ slowapi
 requests
 beautifulsoup4
 openai
+rank_bm25
 curl_cffi

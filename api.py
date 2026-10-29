@@ -72,7 +72,6 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
         
         for event in stream_bot(req.message, req.history):
             if event["type"] == "sources":
-                # FIXED: Limit to 2 sources for the streaming endpoint
                 if event["data"] and len(event["data"]) > 2:
                     event["data"] = event["data"][:2]
             elif event["type"] == "token":
