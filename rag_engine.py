@@ -66,93 +66,103 @@ def normalize_hyphens(text):
     return text
 
 def get_context(question: str, history: list):
-    search_query = normalize_hyphens(question)
-    search_query = fix_typos(search_query)
-    
-    # Detect Broad Pricing Requests
-    is_broad_pricing = False
-    if any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"]):
-        is_broad_pricing = True
-        search_query = "dental fees treatments list prices" 
-        
-    vague_terms = ["other", "more", "types", "else", "which ones", "what about", "and"]
-    if len(question.split()) <= 4 or any(term in question.lower() for term in vague_terms):
-        for msg in reversed(history):
-            if msg["role"] == "user" and msg["content"] != question and len(msg["content"].split()) > 3:
-                search_query = f"{msg['content']} {question}"
-                break
-                
-    search_query = re.sub(r'\b(only \d+|is that all|any others|what else|other types)\b', '', search_query, flags=re.IGNORECASE).strip()
-
-    if any(w in search_query.lower() for w in ["last year", "past", "previously", "used to"]):
-        search_query = re.sub(r'\b(emergency|emergencies|I had an|I had a)\b', '', search_query, flags=re.IGNORECASE).strip()
-        search_query = re.sub(r'\s+', ' ', search_query).strip(' ,')
-
-    print(f"\n[DEBUG] Searching for: '{search_query}' (Broad Pricing: {is_broad_pricing})")
-
-    candidates = {}
-
     try:
-        n_fetch = 30 if is_broad_pricing else 15
-        vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
-        for i, doc_id in enumerate(vector_results["ids"][0]):
-            candidates[doc_id] = {
-                "id": doc_id,
-                "chunk": vector_results["documents"][0][i],
-                "meta": vector_results["metadatas"][0][i],
-                "dist": vector_results["distances"][0][i],
-                "bm25": 0.0
-            }
-    except Exception:
-        pass
+        search_query = normalize_hyphens(question)
+        search_query = fix_typos(search_query)
+        
+        # Detect Broad Pricing Requests
+        is_broad_pricing = any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
+        
+        candidates = {}
 
-    if _bm25:
-        tokenized_query = search_query.lower().split(" ")
-        clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
-        
-        doc_scores = _bm25.get_scores(clean_query)
-        top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:30]
-        
-        for idx in top_bm25_indices:
-            doc_id = _all_ids[idx]
-            score = doc_scores[idx]
-            if doc_id in candidates:
-                candidates[doc_id]["bm25"] = score
-            else:
+        # BULLETPROOF FIX: Force broad pricing to ONLY use fees.txt directly from the DB
+        if is_broad_pricing:
+            print("[DEBUG] Broad pricing query detected. Force fetching fees.txt from DB...")
+            try:
+                # Direct DB query for fees.txt
+                fees_data = _collection.get(where={"source": "fees.txt"})
+                for i, doc_id in enumerate(fees_data['ids']):
+                    candidates[doc_id] = {
+                        "id": doc_id,
+                        "chunk": fees_data['documents'][i],
+                        "meta": fees_data['metadatas'][i],
+                        "dist": 0.0,
+                        "bm25": 99.0
+                    }
+            except Exception as e:
+                print(f"[DEBUG] Failed to fetch fees.txt directly: {e}")
+
+            if not candidates:
+                print("[DEBUG] fees.txt not found in DB. Falling back to normal search.")
+                is_broad_pricing = False
+
+        # NORMAL SEARCH
+        if not is_broad_pricing:
+            pricing_keywords = ["price", "pricing", "cost", "fee", "how much"]
+            is_pricing = any(kw in search_query.lower() for kw in pricing_keywords)
+            
+            n_fetch = 15
+            vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
+            for i, doc_id in enumerate(vector_results["ids"][0]):
                 candidates[doc_id] = {
                     "id": doc_id,
-                    "chunk": _all_docs[idx],
-                    "meta": _all_metadatas[idx],
-                    "dist": 2.0,
-                    "bm25": score
+                    "chunk": vector_results["documents"][0][i],
+                    "meta": vector_results["metadatas"][0][i],
+                    "dist": vector_results["distances"][0][i],
+                    "bm25": 0.0
                 }
+            
+            if _bm25:
+                tokenized_query = search_query.lower().split(" ")
+                clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
+                
+                doc_scores = _bm25.get_scores(clean_query)
+                top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:15]
+                
+                for idx in top_bm25_indices:
+                    doc_id = _all_ids[idx]
+                    score = doc_scores[idx]
+                    if doc_id in candidates:
+                        candidates[doc_id]["bm25"] = score
+                    else:
+                        candidates[doc_id] = {
+                            "id": doc_id,
+                            "chunk": _all_docs[idx],
+                            "meta": _all_metadatas[idx],
+                            "dist": 2.0,
+                            "bm25": score
+                        }
 
-    context_text = ""
-    sources = []
-    seen_urls = set()
+        context_text = ""
+        sources = []
+        seen_urls = set()
 
-    if candidates:
-        combined_list = list(candidates.values())
-        combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
+        if candidates:
+            combined_list = list(candidates.values())
+            combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
 
-        # THE FIX: Always truncate to top 6 chunks to protect API rate limits
-        limit = 6
+            # For broad pricing, send ALL chunks from fees.txt (usually 10-15)
+            limit = 15 if is_broad_pricing else 6
 
-        for item in combined_list[:limit]: 
-            chunk = item["chunk"]
-            meta = item["meta"]
-            context_text += f"\n---\n{chunk}\n"
+            for item in combined_list[:limit]: 
+                chunk = item["chunk"]
+                meta = item["meta"]
+                context_text += f"\n---\n{chunk}\n"
 
-            source_url = meta.get('source', '')
-            if source_url not in seen_urls and len(sources) < 2:
-                seen_urls.add(source_url)
-                page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
-                sources.append(f"{source_url} ({page_info})")
+                source_url = meta.get('source', '')
+                if source_url not in seen_urls and len(sources) < 2:
+                    seen_urls.add(source_url)
+                    page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
+                    sources.append(f"{source_url} ({page_info})")
 
-    if not context_text:
-        return None, [], search_query
+        if not context_text:
+            return None, [], search_query
 
-    return context_text, sources, search_query
+        return context_text, sources, search_query
+
+    except Exception as e:
+        print(f"❌ CRITICAL ERROR in get_context: {e}")
+        return None, [], question
 
 def get_universal_safety_triggers(question: str):
     q = question.lower()
@@ -178,28 +188,28 @@ def ask_bot(question: str, history: list = None):
     if safety_msg:
         return {"answer": safety_msg, "sources": []}
 
-    if any(w in question.lower() for w in ["above message", "last message", "previous message"]):
-        for msg in reversed(history):
-            if msg["role"] == "assistant":
-                return {"answer": msg["content"], "sources": []}
-
-    if "summar" in question.lower():
-        if not history:
-            return {"answer": "There is no conversation history to summarize yet.", "sources": []}
-        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
-        prompt = f"Summarize this conversation briefly:\n{history_text}"
-        try:
-            return {"answer": call_llm(prompt), "sources": []}
-        except:
-            return {"answer": "I couldn't summarize.", "sources": []}
-
     context_text, sources, search_query = get_context(question, history)
     if not context_text: 
         return {"answer": FALLBACK_MSG, "sources": []}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
+    is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
     
-    final_prompt = f"""Today's date is {today_date}.
+    if is_broad_pricing:
+        final_prompt = f"""Today's date is {today_date}.
+{SYSTEM_PROMPT}
+
+Context:
+{context_text}
+
+User Question: Treatment Pricing
+
+CRITICAL INSTRUCTION: You are a dental receptionist providing a price list. You MUST list EVERY SINGLE treatment and price found in the context above. Do not summarize. Do not pick just one. List ALL of them as bullet points.
+Format:
+- Treatment Name: £Price
+Direct Answer:"""
+    else:
+        final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
 
 Context:
@@ -219,47 +229,42 @@ Direct Answer:"""
     return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
-    if history is None: history = []
-    history = history[-MAX_HISTORY_MESSAGES:]
-    
-    safety_msg = get_universal_safety_triggers(question)
-    if safety_msg:
-        yield {"type": "sources", "data": []}
-        yield {"type": "token", "data": safety_msg}
-        return
-
-    if any(w in question.lower() for w in ["above message", "last message", "previous message"]):
-        for msg in reversed(history):
-            if msg["role"] == "assistant":
-                yield {"type": "sources", "data": []}
-                yield {"type": "token", "data": msg["content"]}
-                return
-
-    if "summar" in question.lower():
-        yield {"type": "sources", "data": []}
-        if not history:
-            yield {"type": "token", "data": "There is no conversation history to summarize yet."}
+    try:
+        if history is None: history = []
+        history = history[-MAX_HISTORY_MESSAGES:]
+        
+        safety_msg = get_universal_safety_triggers(question)
+        if safety_msg:
+            yield {"type": "sources", "data": []}
+            yield {"type": "token", "data": safety_msg}
             return
-        history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
-        prompt = f"Summarize this conversation briefly:\n{history_text}"
-        try:
-            for token in stream_llm(prompt):
-                yield {"type": "token", "data": token}
-        except:
-            yield {"type": "token", "data": "I couldn't summarize."}
-        return
 
-    context_text, sources, search_query = get_context(question, history)
-    if not context_text:
-        yield {"type": "sources", "data": []}
-        yield {"type": "token", "data": FALLBACK_MSG}
-        return
+        context_text, sources, search_query = get_context(question, history)
+        if not context_text:
+            yield {"type": "sources", "data": []}
+            yield {"type": "token", "data": FALLBACK_MSG}
+            return
 
-    yield {"type": "sources", "data": sources}
+        yield {"type": "sources", "data": sources}
 
-    today_date = datetime.datetime.now().strftime("%B %d, %Y")
-    
-    final_prompt = f"""Today's date is {today_date}.
+        today_date = datetime.datetime.now().strftime("%B %d, %Y")
+        is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
+        
+        if is_broad_pricing:
+            final_prompt = f"""Today's date is {today_date}.
+{SYSTEM_PROMPT}
+
+Context:
+{context_text}
+
+User Question: Treatment Pricing
+
+CRITICAL INSTRUCTION: You are a dental receptionist providing a price list. You MUST list EVERY SINGLE treatment and price found in the context above. Do not summarize. Do not pick just one. List ALL of them as bullet points.
+Format:
+- Treatment Name: £Price
+Direct Answer:"""
+        else:
+            final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
 
 Context:
@@ -268,10 +273,13 @@ Context:
 User Question: {search_query}
 Direct Answer:"""
 
-    try:
-        for token in stream_llm(final_prompt):
-            yield {"type": "token", "data": token}
-    except Exception as e:
-        print(f"All streaming LLMs failed: {e}")
-        # SILENT FAIL-SAFE: If all 5 models fail, output the polite message
+        try:
+            for token in stream_llm(final_prompt):
+                yield {"type": "token", "data": token}
+        except Exception as e:
+            print(f"All streaming LLMs failed: {e}")
+            yield {"type": "token", "data": FALLBACK_MSG}
+
+    except Exception as fatal_e:
+        print(f"FATAL ERROR in stream_bot: {fatal_e}")
         yield {"type": "token", "data": FALLBACK_MSG}

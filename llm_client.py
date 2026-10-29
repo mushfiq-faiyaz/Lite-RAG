@@ -27,10 +27,9 @@ PROVIDERS = {
     }
 }
 
-# The strict order of fallbacks (4 Active Models on Groq)
 FALLBACK_CHAIN = ["groq_120b", "groq_20b", "groq_safeguard", "groq_qwen_38"]
 
-def call_llm(prompt: str, max_tokens: int = 800) -> str:
+def call_llm(prompt: str, max_tokens: int = 2500) -> str:  # INCREASED TO 2500
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)
@@ -59,7 +58,7 @@ def call_llm(prompt: str, max_tokens: int = 800) -> str:
             continue
     raise Exception(f"All AI models failed. Last error: {last_error}")
 
-def stream_llm(prompt: str, max_tokens: int = 800):
+def stream_llm(prompt: str, max_tokens: int = 2500): # INCREASED TO 2500
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)

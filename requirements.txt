@@ -3,10 +3,6 @@ uvicorn
 chromadb
 pypdf
 python-dotenv
-groq
-slowapi
-requests
-beautifulsoup4
 openai
+slowapi
 rank_bm25
-curl_cffi
