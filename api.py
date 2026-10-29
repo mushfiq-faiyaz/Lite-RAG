@@ -11,6 +11,9 @@ import os
 import json
 from dotenv import load_dotenv
 
+# Import config variables
+from client_config import CLIENT_NAME, QUICK_ACTIONS, WELCOME_MESSAGE
+
 load_dotenv()
 AUTH_TOKEN = os.getenv("AUTH_TOKEN", "my_secret_token_123")
 
@@ -33,6 +36,15 @@ def serve_index():
 @app.get("/widget.js")
 def serve_widget():
     return FileResponse("widget.js")
+
+# NEW ENDPOINT: Serves dynamic config to the widget
+@app.get("/config")
+def get_config():
+    return {
+        "client_name": CLIENT_NAME,
+        "quick_actions": QUICK_ACTIONS,
+        "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! How can I help you today?"
+    }
 
 class ChatRequest(BaseModel):
     message: str

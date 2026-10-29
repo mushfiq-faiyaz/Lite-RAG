@@ -1,19 +1,27 @@
+//http://127.0.0.1:8000/chat/stream   
+// https://lite-rag.onrender.com/chat/stream
+
+
+
+
 (function() {
     // ==========================================
-    // CONFIGURATION          http://127.0.0.1:8000/chat/stream   https://lite-rag.onrender.com/chat/stream
+    // CONFIGURATION          
     // ==========================================
     const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO YOUR LIVE RENDER URL
+    const CONFIG_URL = API_URL.replace('/chat/stream', '/config'); 
     const AUTH_TOKEN = "my_secret_token_123";
-    const CLIENT_NAME = "Pall Mall Dental";
+    
+    // Fallback defaults if the config fetch fails
+    let CLIENT_NAME = "Pall Mall Dental";
+    let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
+    let WELCOME_MESSAGE = "Hi! How can I help you today?";
     
     const PRIMARY_COLOR = "#1A1A1A"; 
     const ACCENT_COLOR = "#C0A060"; 
-    
     const IS_DEMO = true; 
     
-    // IMPORTANT: REPLACE THIS WITH YOUR REAL TERMS URL BEFORE GOING LIVE
     const TERMS_URL = "https://your-terms-link.com"; 
-    
     const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
     const CLINIC_EMAIL = "info@pallmalldental.co.uk";
 
@@ -75,7 +83,7 @@
         /* Chat Container */
         #lr-messages {
             position: relative;
-            flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
+            flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
             scroll-behavior: smooth; 
@@ -177,15 +185,71 @@
             position: absolute; bottom: 100%; right: 0; margin-bottom: 6px;
             background: white; border: 1px solid #e5e5e5; padding: 8px 12px;
             border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-            width: max-content; max-width: 280px; z-index: 10;
+            width: 240px;
+            z-index: 99;
             animation: lr-msgIn 0.2s ease-out;
         }
         .lr-sources-list a { 
             color: #777; font-size: 11px; text-decoration: none; display: block; 
-            margin-bottom: 4px; word-break: break-all; line-height: 1.4;
+            margin-bottom: 6px; line-height: 1.4;
+            word-wrap: break-word; 
+            white-space: normal;
         }
         .lr-sources-list a:last-child { margin-bottom: 0; }
         .lr-sources-list a:hover { color: #333; text-decoration: underline; }
+
+        /* PREMIUM QUICK ACTIONS CHIPS */
+        .lr-quick-actions {
+            display: flex; 
+            flex-direction: column; /* Stack vertically */
+            align-items: flex-start; /* Align left */
+            gap: 8px; 
+            margin-top: 8px; 
+            padding-left: 32px; 
+            box-sizing: border-box;
+            width: 100%;
+        }
+        .lr-action-chip {
+            background: white; 
+            border: 1.5px solid ${ACCENT_COLOR}; 
+            color: ${PRIMARY_COLOR};
+            padding: 8px 14px; 
+            border-radius: 20px; 
+            font-size: 13px; 
+            font-weight: 500;
+            cursor: pointer; 
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            display: flex; 
+            align-items: center; 
+            gap: 8px;
+            width: fit-content; 
+        }
+        .lr-action-chip svg {
+            width: 14px; height: 14px; stroke-width: 2.5; stroke: currentColor; flex-shrink: 0;
+        }
+        /* Outline Button Hover */
+        .lr-action-chip:hover {
+            background: rgba(192, 160, 96, 0.05); 
+            border-color: ${ACCENT_COLOR};
+            transform: translateY(-1.5px);
+            box-shadow: 0 6px 16px rgba(192, 160, 96, 0.15);
+            color: #000;
+        }
+
+        /* NEW: PRIMARY FILLED BUTTON (For the first action) */
+        .lr-action-chip.lr-action-chip-primary {
+            background: ${ACCENT_COLOR};
+            border-color: ${ACCENT_COLOR};
+            color: white;
+            font-weight: 600;
+        }
+        .lr-action-chip.lr-action-chip-primary:hover {
+            background: ${ACCENT_COLOR}; /* Keep gold on hover */
+            color: white;
+            filter: brightness(0.95);
+            box-shadow: 0 6px 16px rgba(192, 160, 96, 0.3);
+        }
 
         /* INLINE LEGAL BOTTOM SHEET */
         #lr-legal-container {
@@ -270,6 +334,8 @@
             .lr-msg { max-width: 88%; }
             #lr-input { font-size: 16px; }
             #lr-confirm-modal { border-radius: 16px; }
+            .lr-quick-actions { padding-left: 0; align-items: flex-start; }
+            .lr-action-chip { padding: 6px 10px; font-size: 12px; }
         }
     `;
     document.head.appendChild(style);
@@ -282,7 +348,7 @@
         </button>
         <div id="lr-chat-window">
             <div id="lr-header">
-                <span>${CLIENT_NAME}</span>
+                <span id="lr-client-name-display">${CLIENT_NAME}</span>
                 <div class="lr-header-actions">
                     <button id="lr-reset" title="Start again">${iconRefresh}</button>
                     <button id="lr-close">${iconClose}</button>
@@ -353,6 +419,19 @@
 
     if (IS_DEMO) demoWarning.style.display = "block";
 
+    // Fetch dynamic config from backend
+    fetch(CONFIG_URL)
+        .then(res => res.json())
+        .then(data => {
+            if (data.client_name) {
+                CLIENT_NAME = data.client_name;
+                document.getElementById('lr-client-name-display').innerText = CLIENT_NAME;
+            }
+            if (data.quick_actions) QUICK_ACTIONS = data.quick_actions;
+            if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
+        })
+        .catch(err => console.log("Using default config", err));
+
     messages.addEventListener('scroll', () => {
         isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
     });
@@ -368,7 +447,7 @@
         
         if (isAgreed && !saved && !isTypingGreeting) {
             isTypingGreeting = true;
-            simulateBotTyping('Hi! How can I help you today?');
+            simulateBotTyping(WELCOME_MESSAGE, true);
         }
     }
 
@@ -494,7 +573,16 @@
         sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog));
     }
 
-    function simulateBotTyping(text) {
+    // SVG icon mapping for the quick action chips
+    const svgIcons = {
+        "book appointment": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
+        "treatment pricing": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
+        "emergency dentist": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8h-2v3h-3v2h3v3h2v-3h3v-2h-3V8z"></path><path d="M12 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10"></path></svg>`,
+        "opening hours": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
+        "default": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`
+    };
+
+    function simulateBotTyping(text, showQuickActions = false) {
         const timeNow = getTime();
         
         chatLog.push({ role: 'assistant', content: text, time: timeNow });
@@ -536,6 +624,44 @@
                 } else {
                     clearInterval(interval);
                     botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
+                    
+                    // RENDER QUICK ACTIONS
+                    if (showQuickActions && QUICK_ACTIONS.length > 0) {
+                        const chipsRow = document.createElement('div');
+                        chipsRow.className = 'lr-quick-actions';
+                        chipsRow.id = 'lr-initial-chips';
+                        
+                        QUICK_ACTIONS.forEach((action, index) => {
+                            const chip = document.createElement('button');
+                            chip.className = 'lr-action-chip';
+                            
+                            // NEW: Make the first button the primary (gold) one
+                            if (index === 0) {
+                                chip.classList.add('lr-action-chip-primary');
+                            }
+                            
+                            // Match text to SVG
+                            const lowerAction = action.toLowerCase();
+                            const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
+                            
+                            chip.innerHTML = `${iconSvg} <span>${action}</span>`;
+                            
+                            chip.onclick = () => {
+                                const existingChips = document.getElementById('lr-initial-chips');
+                                if (existingChips) existingChips.remove();
+                                input.value = action;
+                                sendMessage();
+                            };
+                            chipsRow.appendChild(chip);
+                        });
+                        
+                        if (spacer) {
+                            messages.insertBefore(chipsRow, spacer);
+                        } else {
+                            messages.appendChild(chipsRow);
+                        }
+                    }
+                    
                     if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                 }
             }, 25); 
@@ -622,7 +748,7 @@
         renderMessage('system', systemMsg, timeNow);
 
         isTypingGreeting = true;
-        simulateBotTyping('Hi! How can I help you today?');
+        simulateBotTyping(WELCOME_MESSAGE, true);
     };
 
     loadChat();
@@ -651,7 +777,7 @@
         loadChat(); 
         
         isTypingGreeting = true;
-        simulateBotTyping('Hi! How can I help you today?');
+        simulateBotTyping(WELCOME_MESSAGE, true);
         
         input.value = "";
         input.style.height = 'auto'; 
@@ -679,6 +805,9 @@
 
         const timeNow = getTime();
         
+        const existingChips = document.getElementById('lr-initial-chips');
+        if (existingChips) existingChips.remove();
+
         let oldSpacer = document.querySelector('.lr-spacer');
         if (oldSpacer) oldSpacer.remove();
 
