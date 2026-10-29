@@ -8,3 +8,4 @@ slowapi
 requests
 beautifulsoup4
 openai
+curl_cffi

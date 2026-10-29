@@ -1,7 +1,5 @@
 import os
 import re
-import time
-import random
 import chromadb
 from pypdf import PdfReader
 import requests
@@ -12,14 +10,16 @@ from client_config import TARGET_URLS
 DOCS_DIR = "docs"
 DB_DIR = "chroma_db"
 
+# We pass 'visited' into the function so it remembers across different starting URLs
 def scrape_website(start_url, visited):
     print(f"   🕷️ Crawling {start_url}...")
     queue = [start_url]
     base_domain = urlparse(start_url).netloc
     scraped_pages = []
     
+    # We keep a local count so we don't infinite loop, but check against global visited
     pages_this_run = 0
-    max_pages = 60 # Increased slightly to ensure we get all sub-pages
+    max_pages = 40 
 
     while queue and pages_this_run < max_pages:
         url = queue.pop(0)
@@ -29,34 +29,15 @@ def scrape_website(start_url, visited):
         pages_this_run += 1
         
         try:
-            # Use a realistic browser User-Agent
-            headers = {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-                'Accept-Language': 'en-US,en;q=0.5'
-            }
-            
-            # THE FIX: Wait 1 to 2 seconds randomly before every request
-            time.sleep(random.uniform(1.0, 2.0))
-            
-            response = requests.get(url, headers=headers, timeout=10)
-            
-            # Skip broken pages (404, 500, etc.)
-            if response.status_code != 200:
-                print(f"   ⚠️ Skipped {url} (Status: {response.status_code})")
-                continue
-
+            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+            response = requests.get(url, headers=headers, timeout=5)
             soup = BeautifulSoup(response.text, 'html.parser')
             
-            # Skip pages that are actually 404 error pages disguised as 200 OK
-            if "page not found" in soup.title.string.lower() if soup.title else False:
-                continue
-                
             for element in soup(["script", "style", "nav", "footer", "header", "form", "noscript", "iframe"]):
                 element.decompose()
                 
             text = soup.get_text(separator='\n')
-            if text.strip() and "page not found" not in text.lower()[:200]:
+            if text.strip():
                 scraped_pages.append((url, text)) 
             
             for a_tag in soup.find_all('a', href=True):
@@ -107,11 +88,13 @@ def build_knowledge_base():
     ids = []
     chunk_id = 0
 
+    # FIXED: Create a global 'visited' set so we don't crawl duplicates
     global_visited = set()
 
     if TARGET_URLS:
         print("2. Scraping websites...")
         for url in TARGET_URLS:
+            # Skip the URL if it was already visited by a previous crawl
             if url in global_visited:
                 continue
 
