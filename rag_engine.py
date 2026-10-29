@@ -69,6 +69,12 @@ def get_context(question: str, history: list):
     search_query = normalize_hyphens(question)
     search_query = fix_typos(search_query)
     
+    # Detect Broad Pricing Requests
+    is_broad_pricing = False
+    if any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"]):
+        is_broad_pricing = True
+        search_query = "dental fees treatments list prices" 
+        
     vague_terms = ["other", "more", "types", "else", "which ones", "what about", "and"]
     if len(question.split()) <= 4 or any(term in question.lower() for term in vague_terms):
         for msg in reversed(history):
@@ -82,15 +88,13 @@ def get_context(question: str, history: list):
         search_query = re.sub(r'\b(emergency|emergencies|I had an|I had a)\b', '', search_query, flags=re.IGNORECASE).strip()
         search_query = re.sub(r'\s+', ' ', search_query).strip(' ,')
 
-    print(f"\n[DEBUG] User asked: '{question}' | Searching for: '{search_query}'")
-
-    pricing_keywords = ["price", "pricing", "cost", "fee", "how much"]
-    is_pricing = any(kw in search_query.lower() for kw in pricing_keywords)
+    print(f"\n[DEBUG] Searching for: '{search_query}' (Broad Pricing: {is_broad_pricing})")
 
     candidates = {}
 
     try:
-        vector_results = _collection.query(query_texts=[search_query], n_results=30)
+        n_fetch = 30 if is_broad_pricing else 15
+        vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
         for i, doc_id in enumerate(vector_results["ids"][0]):
             candidates[doc_id] = {
                 "id": doc_id,
@@ -131,7 +135,8 @@ def get_context(question: str, history: list):
         combined_list = list(candidates.values())
         combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
 
-        limit = 15 if is_pricing else 5
+        # THE FIX: Always truncate to top 6 chunks to protect API rate limits
+        limit = 6
 
         for item in combined_list[:limit]: 
             chunk = item["chunk"]
@@ -167,8 +172,6 @@ def get_universal_safety_triggers(question: str):
 
 def ask_bot(question: str, history: list = None):
     if history is None: history = []
-    
-    # TOKEN SAVER: Slice history
     history = history[-MAX_HISTORY_MESSAGES:]
     
     safety_msg = get_universal_safety_triggers(question)
@@ -186,7 +189,7 @@ def ask_bot(question: str, history: list = None):
         history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
         prompt = f"Summarize this conversation briefly:\n{history_text}"
         try:
-            return {"answer": call_llm(prompt, provider="groq"), "sources": []}
+            return {"answer": call_llm(prompt), "sources": []}
         except:
             return {"answer": "I couldn't summarize.", "sources": []}
 
@@ -206,12 +209,10 @@ User Question: {search_query}
 Direct Answer:"""
 
     try:
-        answer = call_llm(final_prompt, provider="groq")
-    except Exception:
-        try:
-            answer = call_llm(final_prompt, provider="openrouter")
-        except Exception as e:
-            return {"answer": "Sorry, the AI service is currently unavailable.", "sources": [], "error": str(e)}
+        answer = call_llm(final_prompt)
+    except Exception as e:
+        print(f"All LLMs failed: {e}")
+        return {"answer": FALLBACK_MSG, "sources": []}
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
@@ -219,8 +220,6 @@ Direct Answer:"""
 
 def stream_bot(question: str, history: list = None):
     if history is None: history = []
-    
-    # TOKEN SAVER: Slice history
     history = history[-MAX_HISTORY_MESSAGES:]
     
     safety_msg = get_universal_safety_triggers(question)
@@ -244,7 +243,7 @@ def stream_bot(question: str, history: list = None):
         history_text = "".join([f"{'User' if m['role']=='user' else 'Assistant'}: {m['content']}\n" for m in history])
         prompt = f"Summarize this conversation briefly:\n{history_text}"
         try:
-            for token in stream_llm(prompt, provider="groq"):
+            for token in stream_llm(prompt):
                 yield {"type": "token", "data": token}
         except:
             yield {"type": "token", "data": "I couldn't summarize."}
@@ -270,11 +269,9 @@ User Question: {search_query}
 Direct Answer:"""
 
     try:
-        for token in stream_llm(final_prompt, provider="groq"):
+        for token in stream_llm(final_prompt):
             yield {"type": "token", "data": token}
     except Exception as e:
-        try:
-            for token in stream_llm(final_prompt, provider="openrouter"):
-                yield {"type": "token", "data": token}
-        except Exception as e2:
-            yield {"type": "token", "data": " [Sorry, the AI service is temporarily down.]"}
+        print(f"All streaming LLMs failed: {e}")
+        # SILENT FAIL-SAFE: If all 5 models fail, output the polite message
+        yield {"type": "token", "data": FALLBACK_MSG}

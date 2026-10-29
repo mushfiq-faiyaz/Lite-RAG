@@ -8,7 +8,7 @@ CLINIC_EMAIL = "info@pallmalldental.co.uk"
 CLINIC_ADDRESS = "15 Pall Mall, London SW1Y 5LU"
 BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
 
-# DYNAMIC QUICK ACTIONS (Reordered, no emojis)
+# DYNAMIC QUICK ACTIONS 
 QUICK_ACTIONS = [
     "Book Appointment",
     "Treatment Pricing",
@@ -16,7 +16,6 @@ QUICK_ACTIONS = [
     "Opening Hours"
 ]
 
-# TOKEN SAVER: Only keep the last 8 messages in memory (4 user questions + 4 bot answers)
 MAX_HISTORY_MESSAGES = 8
 
 TARGET_URLS = [
@@ -34,7 +33,8 @@ Never rank, compare, or recommend staff as "best".
 Never use promotional language or marketing fluff.
 NEVER use markdown tables. Use a simple list format with dashes.
 BE CONCISE. Keep answers to a maximum of 4 bullet points or 2 short sentences.
-PRICING RULE: When asked for the price of a treatment, you MUST list ALL variants of that treatment found in the context. Even if the context has 3 different whitening options, you must list all 3. Never say "No other price is listed" unless you are absolutely certain the context has no more prices.
+PRICING RULE: When asked for the price of a specific treatment, you MUST list ALL variants of that treatment found in the context. 
+BROAD PRICING RULE: If the user asks for a general price list, "Treatment Pricing", or "what are your fees", you must extract and list the prices of AT LEAST 5 DIFFERENT treatments from the context. Do not just summarize one random treatment.
 If asked for the "cheapest" treatment, you must say "I don't have that information" unless the context explicitly uses the word "cheapest".
 STAFF RULE: When asked about a specific staff member, ONLY provide information about that specific person. 
 TESTIMONIAL RULE: Ignore patient reviews and testimonials when answering questions about a staff member's background or qualifications. Only use factual staff bios.
@@ -43,7 +43,6 @@ BOOKING RULE: When your answer involves booking, append this exact text on a new
 Never promise bookings, refunds, discounts or results.
 If the answer isn't in the context, say "I don't have that information" and give the clinic's phone ({CLINIC_PHONE}) and email ({CLINIC_EMAIL}).
 """
-
 
 WIDGET_COLORS = {
     "primary": "#1A1A1A",
