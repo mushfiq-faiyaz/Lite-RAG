@@ -70,79 +70,70 @@ def get_context(question: str, history: list):
         search_query = normalize_hyphens(question)
         search_query = fix_typos(search_query)
         
-        # Detect Broad Pricing Requests
         is_broad_pricing = any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
         
-        candidates = {}
-
-        # BULLETPROOF FIX: Force broad pricing to ONLY use fees.txt directly from the DB
-        if is_broad_pricing:
-            print("[DEBUG] Broad pricing query detected. Force fetching fees.txt from DB...")
-            try:
-                # Direct DB query for fees.txt
-                fees_data = _collection.get(where={"source": "fees.txt"})
-                for i, doc_id in enumerate(fees_data['ids']):
-                    candidates[doc_id] = {
-                        "id": doc_id,
-                        "chunk": fees_data['documents'][i],
-                        "meta": fees_data['metadatas'][i],
-                        "dist": 0.0,
-                        "bm25": 99.0
-                    }
-            except Exception as e:
-                print(f"[DEBUG] Failed to fetch fees.txt directly: {e}")
-
-            if not candidates:
-                print("[DEBUG] fees.txt not found in DB. Falling back to normal search.")
-                is_broad_pricing = False
-
-        # NORMAL SEARCH
-        if not is_broad_pricing:
-            pricing_keywords = ["price", "pricing", "cost", "fee", "how much"]
-            is_pricing = any(kw in search_query.lower() for kw in pricing_keywords)
-            
-            n_fetch = 15
-            vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
-            for i, doc_id in enumerate(vector_results["ids"][0]):
-                candidates[doc_id] = {
-                    "id": doc_id,
-                    "chunk": vector_results["documents"][0][i],
-                    "meta": vector_results["metadatas"][0][i],
-                    "dist": vector_results["distances"][0][i],
-                    "bm25": 0.0
-                }
-            
-            if _bm25:
-                tokenized_query = search_query.lower().split(" ")
-                clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
-                
-                doc_scores = _bm25.get_scores(clean_query)
-                top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:15]
-                
-                for idx in top_bm25_indices:
-                    doc_id = _all_ids[idx]
-                    score = doc_scores[idx]
-                    if doc_id in candidates:
-                        candidates[doc_id]["bm25"] = score
-                    else:
-                        candidates[doc_id] = {
-                            "id": doc_id,
-                            "chunk": _all_docs[idx],
-                            "meta": _all_metadatas[idx],
-                            "dist": 2.0,
-                            "bm25": score
-                        }
-
         context_text = ""
         sources = []
         seen_urls = set()
+
+        # THE ULTIMATE FIX: Search for any file with "fees" or "price" in the docs folder
+        if is_broad_pricing:
+            fees_path = None
+            if os.path.exists("docs"):
+                for f in os.listdir("docs"):
+                    if "fees" in f.lower() or "price" in f.lower():
+                        fees_path = os.path.join("docs", f)
+                        break
+            
+            if fees_path and os.path.exists(fees_path):
+                print(f"[DEBUG] Broad pricing detected. Directly reading {fees_path}...")
+                with open(fees_path, 'r', encoding='utf-8') as file:
+                    context_text = file.read()
+                sources.append(f"{fees_path} (Direct Read)")
+                return context_text, sources, search_query
+            else:
+                print("[DEBUG] fees file not found in docs. Falling back to ChromaDB search.")
+                is_broad_pricing = False
+
+        # Normal ChromaDB search for everything else
+        candidates = {}
+        n_fetch = 15
+        vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
+        for i, doc_id in enumerate(vector_results["ids"][0]):
+            candidates[doc_id] = {
+                "id": doc_id,
+                "chunk": vector_results["documents"][0][i],
+                "meta": vector_results["metadatas"][0][i],
+                "dist": vector_results["distances"][0][i],
+                "bm25": 0.0
+            }
+        
+        if _bm25:
+            tokenized_query = search_query.lower().split(" ")
+            clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
+            
+            doc_scores = _bm25.get_scores(clean_query)
+            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:15]
+            
+            for idx in top_bm25_indices:
+                doc_id = _all_ids[idx]
+                score = doc_scores[idx]
+                if doc_id in candidates:
+                    candidates[doc_id]["bm25"] = score
+                else:
+                    candidates[doc_id] = {
+                        "id": doc_id,
+                        "chunk": _all_docs[idx],
+                        "meta": _all_metadatas[idx],
+                        "dist": 2.0,
+                        "bm25": score
+                    }
 
         if candidates:
             combined_list = list(candidates.values())
             combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
 
-            # For broad pricing, send ALL chunks from fees.txt (usually 10-15)
-            limit = 15 if is_broad_pricing else 6
+            limit = 6
 
             for item in combined_list[:limit]: 
                 chunk = item["chunk"]
