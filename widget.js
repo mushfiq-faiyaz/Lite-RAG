@@ -1,6 +1,6 @@
 (function() {
     // ==========================================
-    // CONFIGURATION
+    // CONFIGURATION          http://127.0.0.1:8000/chat/stream   https://lite-rag.onrender.com/chat/stream
     // ==========================================
     const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO YOUR LIVE RENDER URL
     const AUTH_TOKEN = "my_secret_token_123";
