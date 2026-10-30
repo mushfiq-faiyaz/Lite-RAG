@@ -5,7 +5,7 @@ from llm_client import PROVIDERS, FALLBACK_CHAIN
 
 load_dotenv()
 
-print("🔍 Testing all 5 AI Models...\n")
+print("🔍 Testing all AI Models...\n")
 
 for provider_name in FALLBACK_CHAIN:
     config = PROVIDERS.get(provider_name)
@@ -18,15 +18,20 @@ for provider_name in FALLBACK_CHAIN:
 
     try:
         print(f"⏳ Testing {provider_name} ({config['default_model']})...")
-        client = OpenAI(base_url=config["base_url"], api_key=api_key)
+        client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
         response = client.chat.completions.create(
             model=config["default_model"],
             messages=[{"role": "user", "content": "Reply with exactly one word: OK"}],
             temperature=0,
             max_tokens=50
         )
+        
         content = response.choices[0].message.content
-        print(f"✅ {provider_name.upper()}: SUCCESS! Response: '{content.strip()}'")
+        if content is None:
+            print(f"⚠️ {provider_name.upper()}: SUCCESS, but returned empty text. (This happens with reasoning models).")
+        else:
+            print(f"✅ {provider_name.upper()}: SUCCESS! Response: '{content.strip()}'")
+            
     except Exception as e:
         print(f"❌ {provider_name.upper()}: FAILED - {str(e)}")
     print("-" * 40)

@@ -133,7 +133,7 @@ def get_context(question: str, history: list):
             combined_list = list(candidates.values())
             combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
 
-            limit = 6
+            limit = 8
 
             for item in combined_list[:limit]: 
                 chunk = item["chunk"]

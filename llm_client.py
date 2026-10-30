@@ -15,15 +15,14 @@ PROVIDERS = {
         "api_key_env": "GROQ_API_KEY",
         "default_model": "openai/gpt-oss-20b"
     },
-    "sambanova": {
-        "base_url": "https://api.sambanova.ai/v1",
-        "api_key_env": "SAMBANOVA_API_KEY",
-        "default_model": "Meta-Llama-3.3-70B-Instruct"
+    "cohere": {
+        "base_url": "https://api.cohere.ai/compatibility/v1",
+        "api_key_env": "COHERE_API_KEY",
+        "default_model": "command-a-03-2025" 
     },
     "openrouter": {
         "base_url": "https://openrouter.ai/api/v1",
         "api_key_env": "OPENROUTER_API_KEY",
-        # Use the automatic free router. It will pick any available free model.
         "default_model": "openrouter/free" 
     },
     "groq_qwen": {
@@ -33,8 +32,14 @@ PROVIDERS = {
     }
 }
 
-# The 5-Model Fallback Chain
-FALLBACK_CHAIN = ["groq_120b", "groq_20b", "sambanova", "openrouter", "groq_qwen"]
+# The Ultimate 5-Model Fallback Chain
+FALLBACK_CHAIN = [
+    "groq_120b", 
+    "groq_20b", 
+    "cohere", 
+    "openrouter", 
+    "groq_qwen"
+]
 
 def call_llm(prompt: str, max_tokens: int = 2500) -> str:
     last_error = None
@@ -42,12 +47,11 @@ def call_llm(prompt: str, max_tokens: int = 2500) -> str:
         config = PROVIDERS.get(provider_name)
         if not config: continue
         api_key = os.getenv(config["api_key_env"])
-        if not api_key: 
-            print(f"⚠️ Skipping {provider_name}: API key missing.")
-            continue
+        if not api_key: continue
+        
         try:
             print(f"🤖 Trying LLM: {provider_name} ({config['default_model']})...")
-            client = OpenAI(base_url=config["base_url"], api_key=api_key)
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],
@@ -56,7 +60,7 @@ def call_llm(prompt: str, max_tokens: int = 2500) -> str:
             )
             
             content = response.choices[0].message.content
-            if content is None:
+            if content is None or len(content.strip()) == 0:
                 raise Exception("Received empty response (NoneType)")
                 
             print(f"✅ Success with {provider_name}")
@@ -65,6 +69,7 @@ def call_llm(prompt: str, max_tokens: int = 2500) -> str:
             print(f"❌ {provider_name} failed: {e}")
             last_error = str(e)
             continue
+            
     raise Exception(f"All AI models failed. Last error: {last_error}")
 
 def stream_llm(prompt: str, max_tokens: int = 2500):
@@ -73,11 +78,11 @@ def stream_llm(prompt: str, max_tokens: int = 2500):
         config = PROVIDERS.get(provider_name)
         if not config: continue
         api_key = os.getenv(config["api_key_env"])
-        if not api_key: 
-            continue
+        if not api_key: continue
+        
         try:
             print(f"🌊 Streaming LLM: {provider_name}...")
-            client = OpenAI(base_url=config["base_url"], api_key=api_key)
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],
@@ -93,4 +98,5 @@ def stream_llm(prompt: str, max_tokens: int = 2500):
             print(f"❌ Stream failed on {provider_name}: {e}")
             last_error = str(e)
             continue
+            
     raise Exception(f"All AI models failed to stream. Last error: {last_error}")
