@@ -5,7 +5,7 @@ import re
 import difflib
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
-from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, MAX_HISTORY_MESSAGES
+from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, MAX_HISTORY_MESSAGES, BOOKING_URL
 from llm_client import call_llm, stream_llm
 
 load_dotenv()
@@ -49,8 +49,10 @@ def fix_typos(text):
     fixed_words = []
     for w in words:
         clean_w = re.sub(r'[^\w]', '', w.lower())
-        if len(clean_w) > 3 and clean_w not in _vocab:
-            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.65) 
+        # Added a check: only fix words longer than 4 chars that aren't in vocab
+        if len(clean_w) > 4 and clean_w not in _vocab:
+            # FIX: Increased cutoff to 0.85 so it stops changing "booking" to "bonding"
+            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.85) 
             if matches:
                 fixed_words.append(matches[0] + (w[-1] if not w[-1].isalnum() else ""))
             else:
@@ -134,7 +136,6 @@ def get_context(question: str, history: list):
 
         combined_list = reciprocal_rank_fusion(vector_docs, bm25_docs)
 
-        # DYNAMIC PRICING BOOST (Looks for any numbers)
         has_price_intent = any(w in search_query.lower() for w in ["price", "cost", "fee", "how much", "finance", "payment"])
         if has_price_intent:
             combined_list.sort(key=lambda x: 1 if any(char.isdigit() for char in x["chunk"]) else 0, reverse=True)
@@ -143,7 +144,6 @@ def get_context(question: str, history: list):
         sources = []
         seen_urls = set()
 
-        # Limit to 12 to catch finance chunks and multiple doctors
         limit = 12 
         for item in combined_list[:limit]: 
             chunk = item["chunk"]
@@ -166,6 +166,11 @@ def get_context(question: str, history: list):
 
 def get_universal_safety_triggers(question: str):
     q = question.lower()
+    
+    # NEW FAST-PATH: Instantly returns the booking link if asked
+    if any(w in q for w in ["booking link", "book online", "how to book", "booking url", "booking"]):
+        return f"To book an appointment, please use our secure online booking system: [Book online]({BOOKING_URL})"
+
     emergency_keywords = [
         "bleed", "bleeding", "severe pain", "swelling", "can't swallow", 
         "trouble swallowing", "can't breathe", "knocked out", "broken tooth", 
