@@ -71,7 +71,6 @@ def clean_llm_output(text):
     text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
     text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
     
-    # Kills repetition loops
     words = text.split()
     if len(words) > 5:
         unique_words = set(words)
@@ -88,64 +87,80 @@ def format_history(history):
         history_text += f"{role}: {content}\n"
     return history_text
 
+def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
+    """
+    Combines Vector and BM25 results using RRF.
+    k is the smoothing constant (default 60 is standard in industry).
+    """
+    rrf_scores = {}
+    
+    # Score Vector results
+    for rank, doc in enumerate(vector_docs):
+        doc_id = doc["id"]
+        if doc_id not in rrf_scores:
+            rrf_scores[doc_id] = {"data": doc, "score": 0.0}
+        rrf_scores[doc_id]["score"] += 1.0 / (k + rank + 1)
+        
+    # Score BM25 results
+    for rank, doc in enumerate(bm25_docs):
+        doc_id = doc["id"]
+        if doc_id not in rrf_scores:
+            rrf_scores[doc_id] = {"data": doc, "score": 0.0}
+        rrf_scores[doc_id]["score"] += 1.0 / (k + rank + 1)
+        
+    # Sort by highest RRF score
+    sorted_results = sorted(rrf_scores.values(), key=lambda x: x["score"], reverse=True)
+    return [item["data"] for item in sorted_results]
+
 def get_context(question: str, history: list):
     try:
         search_query = normalize_hyphens(question)
         search_query = fix_typos(search_query)
         
-        candidates = {}
-        n_fetch = 20 # Increased from 15 to 20 to get a wider net
-        vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
+        # 1. Get Vector Search Results
+        vector_results = _collection.query(query_texts=[search_query], n_results=20)
+        vector_docs = []
         for i, doc_id in enumerate(vector_results["ids"][0]):
-            candidates[doc_id] = {
+            vector_docs.append({
                 "id": doc_id,
                 "chunk": vector_results["documents"][0][i],
                 "meta": vector_results["metadatas"][0][i],
-                "dist": vector_results["distances"][0][i],
-                "bm25": 0.0
-            }
-        
+            })
+
+        # 2. Get BM25 Results
+        bm25_docs = []
         if _bm25:
             tokenized_query = search_query.lower().split(" ")
             clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
-            
             doc_scores = _bm25.get_scores(clean_query)
-            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:20]
             
+            # Get top 20 indices
+            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:20]
             for idx in top_bm25_indices:
-                doc_id = _all_ids[idx]
-                score = doc_scores[idx]
-                if doc_id in candidates:
-                    candidates[doc_id]["bm25"] = score
-                else:
-                    candidates[doc_id] = {
-                        "id": doc_id,
-                        "chunk": _all_docs[idx],
-                        "meta": _all_metadatas[idx],
-                        "dist": 2.0,
-                        "bm25": score
-                    }
+                bm25_docs.append({
+                    "id": _all_ids[idx],
+                    "chunk": _all_docs[idx],
+                    "meta": _all_metadatas[idx],
+                })
+
+        # 3. Apply Reciprocal Rank Fusion
+        combined_list = reciprocal_rank_fusion(vector_docs, bm25_docs)
 
         context_text = ""
         sources = []
         seen_urls = set()
 
-        if candidates:
-            combined_list = list(candidates.values())
-            combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
+        # Take top 12 after RRF
+        limit = 12
+        for item in combined_list[:limit]: 
+            chunk = item["chunk"]
+            meta = item["meta"]
+            context_text += f"\n---\n{chunk}\n"
 
-            # FIX: Increased limit from 8 to 12. 
-            # This ensures the exact fee guide chunk is included in the context.
-            limit = 12
-            for item in combined_list[:limit]: 
-                chunk = item["chunk"]
-                meta = item["meta"]
-                context_text += f"\n---\n{chunk}\n"
-
-                source_url = meta.get('source', '')
-                if source_url not in seen_urls and len(sources) < 2:
-                    seen_urls.add(source_url)
-                    sources.append(f"{source_url}")
+            source_url = meta.get('source', '')
+            if source_url not in seen_urls and len(sources) < 2:
+                seen_urls.add(source_url)
+                sources.append(f"{source_url}")
 
         if not context_text:
             return None, [], search_query

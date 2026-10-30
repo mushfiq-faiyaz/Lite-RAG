@@ -8,11 +8,10 @@
     // ==========================================
     // CONFIGURATION          
     // ==========================================
-    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO YOUR LIVE RENDER URL
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO LIVE RENDER URL
     const CONFIG_URL = API_URL.replace('/chat/stream', '/config'); 
     const AUTH_TOKEN = "my_secret_token_123";
     
-    // Fallback defaults if the config fetch fails
     let CLIENT_NAME = "Pall Mall Dental";
     let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
@@ -80,7 +79,6 @@
         #lr-reset:active, #lr-close:active { transform: scale(0.9); }
         #lr-reset:hover, #lr-close:hover { opacity: 0.7; }
 
-        /* Chat Container */
         #lr-messages {
             position: relative;
             flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
@@ -93,7 +91,6 @@
         #lr-messages::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.12); border-radius: 10px; }
         #lr-messages::-webkit-scrollbar-button { display: none; }
         
-        /* Dynamic Spacer */
         .lr-spacer {
             flex-grow: 1;
             min-height: 20px; 
@@ -104,7 +101,6 @@
         .lr-msg-row.user { justify-content: flex-end; }
         .lr-msg-row.bot { justify-content: flex-start; }
 
-        /* SYSTEM MESSAGE */
         .lr-system-msg-row {
             display: flex; justify-content: center; width: 100%; margin: 4px 0;
         }
@@ -121,7 +117,6 @@
             box-shadow: 0 1px 2px rgba(0,0,0,0.05);
         }
 
-        /* SLIM BUBBLE */
         .lr-msg { 
             position: relative;
             max-width: 85%; padding: 10px 14px 10px 14px; border-radius: 16px; font-size: 14px; 
@@ -144,7 +139,6 @@
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-all; }
 
-        /* Typing indicator */
         .lr-msg.lr-typing-bubble { 
             padding: 12px 16px; 
             display: flex; 
@@ -158,7 +152,6 @@
         .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
         @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
 
-        /* FOOTER */
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
             display: flex; align-items: center; gap: 8px;
@@ -166,7 +159,6 @@
         }
         .lr-timestamp { font-size: 10px; color: #aaa; flex-shrink: 0; }
         
-        /* MINIMAL SOURCES */
         .lr-sources-details { position: relative; }
         .lr-sources-summary { 
             background: none; border: none; padding: 0; margin: 0;
@@ -180,7 +172,6 @@
         .lr-source-arrow { transition: transform 0.25s ease; width: 12px; height: 12px; }
         .lr-sources-details[open] .lr-source-arrow { transform: rotate(180deg); }
         
-        /* DROPDOWN MENU */
         .lr-sources-list { 
             position: absolute; bottom: 100%; right: 0; margin-bottom: 6px;
             background: white; border: 1px solid #e5e5e5; padding: 8px 12px;
@@ -198,7 +189,6 @@
         .lr-sources-list a:last-child, .lr-sources-list span:last-child { margin-bottom: 0; }
         .lr-sources-list a:hover { color: #333; text-decoration: underline; }
 
-        /* PREMIUM QUICK ACTIONS CHIPS */
         .lr-quick-actions {
             display: flex; 
             flex-direction: column; 
@@ -249,7 +239,6 @@
             box-shadow: 0 6px 16px rgba(192, 160, 96, 0.3);
         }
 
-        /* INLINE LEGAL BOTTOM SHEET */
         #lr-legal-container {
             background: white; border-top: 1px solid #eee; padding: 16px;
             display: none;
@@ -304,7 +293,6 @@
         #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; }
         .lr-warning-text { color: #d97706; font-weight: 600; }
 
-        /* CUSTOM CONFIRMATION MODAL */
         #lr-confirm-modal {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.4); backdrop-filter: blur(4px);
@@ -491,10 +479,9 @@
     function formatText(text) {
         if (!text) return "";
         
-        // Safety Net: Strip any raw HTML tags the LLM accidentally outputs
         let cleanText = text.replace(/<[^>]*>?/gm, function(match) {
-            if (match.includes('<li>')) return '- '; // Convert rogue list items to dashes
-            return ''; // Remove all other tags
+            if (match.includes('<li>')) return '- '; 
+            return ''; 
         });
 
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -529,7 +516,6 @@
         if (hasSrc) {
             const formatted = sources.map(s => {
                 const url = s.split(' ')[0];
-                // FIX: Only render as link if it starts with http
                 if (url.startsWith("http")) {
                     return `<a href="${url}" target="_blank">${s}</a>`;
                 } else {
@@ -850,6 +836,7 @@
         let isTyping = false;
         let streamComplete = false; 
 
+        // SMART TYPEWRITER
         function typeWriter() {
             if (textQueue.length === 0) {
                 isTyping = false;
@@ -871,7 +858,10 @@
             }
             isTyping = true;
             
-            let chunkSize = Math.max(1, Math.floor(textQueue.length / 10));
+            // Dynamic chunking: if queue is large, process faster to catch up to stream
+            let chunkSize = Math.max(1, Math.floor(textQueue.length / 5));
+            if (textQueue.length > 50) chunkSize = Math.floor(textQueue.length / 2);
+            
             let chunk = "";
             for (let i = 0; i < chunkSize && textQueue.length > 0; i++) {
                 chunk += textQueue.shift();
@@ -882,7 +872,8 @@
             
             if (isNearBottom) messages.scrollTop = messages.scrollHeight;
             
-            setTimeout(typeWriter, 10);
+            // 15ms feels smoother than 10ms and prevents CPU stutter
+            setTimeout(typeWriter, 15);
         }
 
         try {

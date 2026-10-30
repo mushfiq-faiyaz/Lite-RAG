@@ -7,23 +7,40 @@ DOCS_DIR = "docs"
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 
-def chunk_text(text, max_chars=600):
+def chunk_text(text, max_chars=600, overlap_sentences=2):
+    # Clean up extra spaces
     text = re.sub(r'\n+', ' ', text)
     text = re.sub(r' +', ' ', text).strip()
     
-    # Split by sentence boundaries to prevent prices from breaking
+    # Split by sentence boundaries (keeps prices like £3590 intact)
     sentences = re.split(r'(?<=[.!?]) +', text)
+    
     chunks = []
-    current_chunk = ""
+    current_chunk = []
+    current_length = 0
     
     for sentence in sentences:
-        if len(current_chunk) + len(sentence) < max_chars:
-            current_chunk += sentence + " "
+        if current_length + len(sentence) < max_chars:
+            current_chunk.append(sentence)
+            current_length += len(sentence) + 1
         else:
-            if current_chunk.strip(): chunks.append(current_chunk.strip())
-            current_chunk = sentence + " "
+            if current_chunk:
+                chunks.append(" ".join(current_chunk))
             
-    if current_chunk.strip(): chunks.append(current_chunk.strip())
+            # Sliding window: keep the last N sentences for overlap
+            if overlap_sentences > 0 and len(current_chunk) > overlap_sentences:
+                current_chunk = current_chunk[-overlap_sentences:]
+                current_length = sum(len(s) + 1 for s in current_chunk)
+            else:
+                current_chunk = []
+                current_length = 0
+                
+            current_chunk.append(sentence)
+            current_length += len(sentence) + 1
+            
+    if current_chunk:
+        chunks.append(" ".join(current_chunk))
+        
     return chunks
 
 def build_knowledge_base():
@@ -55,7 +72,7 @@ def build_knowledge_base():
                 print(f"   ❌ Failed to read {filename}: {e}. Aborting.")
                 return
             
-            for chunk in chunk_text(full_text, max_chars=600):
+            for chunk in chunk_text(full_text, max_chars=600, overlap_sentences=2):
                 if len(chunk.strip()) < 20: continue
                 enriched_chunk = f"[Source Document: {filename}]\n{chunk}"
                 documents.append(enriched_chunk)
