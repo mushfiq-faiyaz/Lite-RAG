@@ -32,7 +32,6 @@ PROVIDERS = {
     }
 }
 
-# The Ultimate 5-Model Fallback Chain
 FALLBACK_CHAIN = [
     "groq_120b", 
     "groq_20b", 
@@ -41,7 +40,7 @@ FALLBACK_CHAIN = [
     "groq_qwen"
 ]
 
-def call_llm(prompt: str, max_tokens: int = 2500) -> str:
+def call_llm(prompt: str, max_tokens: int = 600) -> str:
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)
@@ -51,7 +50,8 @@ def call_llm(prompt: str, max_tokens: int = 2500) -> str:
         
         try:
             print(f"🤖 Trying LLM: {provider_name} ({config['default_model']})...")
-            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
+            # FIX: Reduced timeout from 15.0 to 6.0 to prevent slow fallbacks
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=6.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],
@@ -72,7 +72,7 @@ def call_llm(prompt: str, max_tokens: int = 2500) -> str:
             
     raise Exception(f"All AI models failed. Last error: {last_error}")
 
-def stream_llm(prompt: str, max_tokens: int = 2500):
+def stream_llm(prompt: str, max_tokens: int = 600):
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)
@@ -82,7 +82,8 @@ def stream_llm(prompt: str, max_tokens: int = 2500):
         
         try:
             print(f"🌊 Streaming LLM: {provider_name}...")
-            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
+            # FIX: Reduced timeout from 15.0 to 6.0
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=6.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],

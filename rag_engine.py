@@ -66,46 +66,35 @@ def normalize_hyphens(text):
     return text
 
 def clean_llm_output(text):
-    """Strips rogue HTML tags and fixes split numbers"""
     if not text: return text
-    # Strip HTML tags just in case the LLM ignores instructions
     text = re.sub(r'<[^>]+>', '', text)
-    # Fix split currency (£35 90 -> £3590)
     text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
     text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
+    
+    # Kills repetition loops
+    words = text.split()
+    if len(words) > 5:
+        unique_words = set(words)
+        if len(unique_words) < 4: 
+            return FALLBACK_MSG
     return text
+
+def format_history(history):
+    if not history: return ""
+    history_text = "\nRecent Conversation History:\n"
+    for msg in history:
+        role = "User" if msg.get("role") == "user" else "Assistant"
+        content = msg.get("content", "")
+        history_text += f"{role}: {content}\n"
+    return history_text
 
 def get_context(question: str, history: list):
     try:
         search_query = normalize_hyphens(question)
         search_query = fix_typos(search_query)
         
-        pricing_keywords = ["price", "pricing", "cost", "fee", "fees", "how much"]
-        is_pricing = any(kw in search_query.lower() for kw in pricing_keywords)
-        is_broad_pricing = any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
-        
-        context_text = ""
-        sources = []
-        seen_urls = set()
-
-        # Direct file read for ANY pricing query
-        if is_pricing or is_broad_pricing:
-            fees_path = os.path.join("docs", "fees.txt")
-            
-            if os.path.exists(fees_path):
-                print(f"[DEBUG] Pricing query detected. Directly reading {fees_path}...")
-                with open(fees_path, 'r', encoding='utf-8') as file:
-                    context_text = file.read()
-                sources.append(f"fees.txt (Direct Read)")
-                return context_text, sources, search_query
-            else:
-                print("[DEBUG] fees.txt not found. Falling back to ChromaDB search.")
-                is_pricing = False
-                is_broad_pricing = False
-
-        # Normal ChromaDB search for everything else
         candidates = {}
-        n_fetch = 15
+        n_fetch = 20 # Increased from 15 to 20 to get a wider net
         vector_results = _collection.query(query_texts=[search_query], n_results=n_fetch)
         for i, doc_id in enumerate(vector_results["ids"][0]):
             candidates[doc_id] = {
@@ -121,7 +110,7 @@ def get_context(question: str, history: list):
             clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
             
             doc_scores = _bm25.get_scores(clean_query)
-            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:15]
+            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:20]
             
             for idx in top_bm25_indices:
                 doc_id = _all_ids[idx]
@@ -137,12 +126,17 @@ def get_context(question: str, history: list):
                         "bm25": score
                     }
 
+        context_text = ""
+        sources = []
+        seen_urls = set()
+
         if candidates:
             combined_list = list(candidates.values())
             combined_list.sort(key=lambda x: (-x["bm25"], x["dist"]))
 
-            limit = 8
-
+            # FIX: Increased limit from 8 to 12. 
+            # This ensures the exact fee guide chunk is included in the context.
+            limit = 12
             for item in combined_list[:limit]: 
                 chunk = item["chunk"]
                 meta = item["meta"]
@@ -164,7 +158,6 @@ def get_context(question: str, history: list):
 
 def get_universal_safety_triggers(question: str):
     q = question.lower()
-    
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
@@ -192,10 +185,13 @@ def ask_bot(question: str, history: list = None):
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
+    history_text = format_history(history)
     
     if is_broad_pricing:
         final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
+
+{history_text}
 
 Context:
 {context_text}
@@ -207,6 +203,8 @@ Direct Answer:"""
     else:
         final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
+
+{history_text}
 
 Context:
 {context_text}
@@ -224,6 +222,9 @@ Direct Answer:"""
         return {"answer": FALLBACK_MSG, "sources": []}
         
     answer = clean_llm_output(answer)
+    if answer == FALLBACK_MSG:
+        return {"answer": FALLBACK_MSG, "sources": []}
+
     return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
@@ -247,10 +248,13 @@ def stream_bot(question: str, history: list = None):
 
         today_date = datetime.datetime.now().strftime("%B %d, %Y")
         is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
+        history_text = format_history(history)
         
         if is_broad_pricing:
             final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
+
+{history_text}
 
 Context:
 {context_text}
@@ -262,6 +266,8 @@ Direct Answer:"""
         else:
             final_prompt = f"""Today's date is {today_date}.
 {SYSTEM_PROMPT}
+
+{history_text}
 
 Context:
 {context_text}
