@@ -70,29 +70,27 @@ def get_context(question: str, history: list):
         search_query = normalize_hyphens(question)
         search_query = fix_typos(search_query)
         
-        is_broad_pricing = any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
+        pricing_keywords = ["price", "pricing", "cost", "fee", "fees", "how much"]
+        is_pricing = any(kw in search_query.lower() for kw in pricing_keywords)
+        is_broad_pricing = any(w in search_query.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
         
         context_text = ""
         sources = []
         seen_urls = set()
 
-        # THE ULTIMATE FIX: Search for any file with "fees" or "price" in the docs folder
-        if is_broad_pricing:
-            fees_path = None
-            if os.path.exists("docs"):
-                for f in os.listdir("docs"):
-                    if "fees" in f.lower() or "price" in f.lower():
-                        fees_path = os.path.join("docs", f)
-                        break
+        # If it's ANY pricing question, directly read fees.txt
+        if is_pricing or is_broad_pricing:
+            fees_path = os.path.join("docs", "fees.txt")
             
-            if fees_path and os.path.exists(fees_path):
-                print(f"[DEBUG] Broad pricing detected. Directly reading {fees_path}...")
+            if os.path.exists(fees_path):
+                print(f"[DEBUG] Pricing query detected. Directly reading {fees_path}...")
                 with open(fees_path, 'r', encoding='utf-8') as file:
                     context_text = file.read()
-                sources.append(f"{fees_path} (Direct Read)")
+                sources.append(f"fees.txt (Direct Read)")
                 return context_text, sources, search_query
             else:
-                print("[DEBUG] fees file not found in docs. Falling back to ChromaDB search.")
+                print("[DEBUG] fees.txt not found. Falling back to ChromaDB search.")
+                is_pricing = False
                 is_broad_pricing = False
 
         # Normal ChromaDB search for everything else
@@ -143,8 +141,7 @@ def get_context(question: str, history: list):
                 source_url = meta.get('source', '')
                 if source_url not in seen_urls and len(sources) < 2:
                     seen_urls.add(source_url)
-                    page_info = "Web Page" if meta.get('page') == "Web" else f"Page {meta['page']}"
-                    sources.append(f"{source_url} ({page_info})")
+                    sources.append(f"{source_url}")
 
         if not context_text:
             return None, [], search_query
@@ -184,7 +181,7 @@ def ask_bot(question: str, history: list = None):
         return {"answer": FALLBACK_MSG, "sources": []}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
-    is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
+    is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
     
     if is_broad_pricing:
         final_prompt = f"""Today's date is {today_date}.
@@ -217,6 +214,10 @@ Direct Answer:"""
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
+        
+    answer = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', answer)
+    answer = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', answer)
+    
     return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
@@ -239,7 +240,7 @@ def stream_bot(question: str, history: list = None):
         yield {"type": "sources", "data": sources}
 
         today_date = datetime.datetime.now().strftime("%B %d, %Y")
-        is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees", "fees"])
+        is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
         
         if is_broad_pricing:
             final_prompt = f"""Today's date is {today_date}.

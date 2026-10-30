@@ -7,8 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Build the vector database during deployment
-RUN python ingest.py
+# Build the vector database during deployment (REMOVED)
 
 EXPOSE 8000
 

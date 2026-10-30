@@ -5,35 +5,30 @@ from pypdf import PdfReader
 
 DOCS_DIR = "docs"
 DB_DIR = "chroma_db"
+COLLECTION_NAME = "client_knowledge"
 
 def chunk_text(text, max_chars=600):
-    text = re.sub(r'\n+', '\n', text)
-    text = re.sub(r' +', ' ', text)
-    lines = text.split('\n')
+    text = re.sub(r'\n+', ' ', text)
+    text = re.sub(r' +', ' ', text).strip()
+    
+    # Split by sentence boundaries to prevent prices from breaking
+    sentences = re.split(r'(?<=[.!?]) +', text)
     chunks = []
     current_chunk = ""
-    for line in lines:
-        line = line.strip()
-        if not line: continue
-        if len(current_chunk) + len(line) < max_chars:
-            current_chunk += line + " "
+    
+    for sentence in sentences:
+        if len(current_chunk) + len(sentence) < max_chars:
+            current_chunk += sentence + " "
         else:
-            if current_chunk: chunks.append(current_chunk.strip())
-            current_chunk = line + " "
-    if current_chunk: chunks.append(current_chunk.strip())
+            if current_chunk.strip(): chunks.append(current_chunk.strip())
+            current_chunk = sentence + " "
+            
+    if current_chunk.strip(): chunks.append(current_chunk.strip())
     return chunks
 
 def build_knowledge_base():
-    print("1. Connecting to ChromaDB...")
-    client = chromadb.PersistentClient(path=DB_DIR)
+    print("1. Reading manual files in /docs...")
     
-    try:
-        client.delete_collection("client_knowledge")
-    except:
-        pass
-        
-    collection = client.create_collection(name="client_knowledge")
-
     documents = []
     metadatas = []
     ids = []
@@ -41,11 +36,14 @@ def build_knowledge_base():
 
     if os.path.exists(DOCS_DIR):
         files = [f for f in os.listdir(DOCS_DIR) if f.endswith('.pdf') or f.endswith('.txt')]
-        if files:
-            print(f"2. Reading manual files in /{DOCS_DIR}...")
-            for filename in files:
-                print(f"   📄 Reading {filename}...")
-                full_text = ""
+        if not files:
+            print("❌ No data found in docs folder. Aborting to protect existing DB.")
+            return
+
+        for filename in files:
+            print(f"   📄 Reading {filename}...")
+            full_text = ""
+            try:
                 if filename.endswith('.pdf'):
                     reader = PdfReader(os.path.join(DOCS_DIR, filename))
                     for page in reader.pages:
@@ -53,22 +51,36 @@ def build_knowledge_base():
                 elif filename.endswith('.txt'):
                     with open(os.path.join(DOCS_DIR, filename), 'r', encoding='utf-8') as f:
                         full_text = f.read()
-                
-                for chunk in chunk_text(full_text, max_chars=600):
-                    if len(chunk.strip()) < 20: continue
-                    enriched_chunk = f"[Source Document: {filename}]\n{chunk}"
-                    documents.append(enriched_chunk)
-                    metadatas.append({"source": filename, "page": "Document"})
-                    ids.append(f"doc_{chunk_id}")
-                    chunk_id += 1
+            except Exception as e:
+                print(f"   ❌ Failed to read {filename}: {e}. Aborting.")
+                return
+            
+            for chunk in chunk_text(full_text, max_chars=600):
+                if len(chunk.strip()) < 20: continue
+                enriched_chunk = f"[Source Document: {filename}]\n{chunk}"
+                documents.append(enriched_chunk)
+                metadatas.append({"source": filename})
+                ids.append(f"doc_{chunk_id}")
+                chunk_id += 1
 
     if not documents:
-        print("❌ No data found to ingest. Make sure you have files in the 'docs' folder.")
+        print("❌ No text extracted. Aborting to protect existing DB.")
         return
 
-    print(f"3. Generating embeddings for {len(documents)} chunks...")
+    print(f"2. Successfully read {len(documents)} chunks into memory.")
+    print("3. Connecting to ChromaDB and wiping old database...")
+    
+    client = chromadb.PersistentClient(path=DB_DIR)
+    try:
+        client.delete_collection(name=COLLECTION_NAME)
+    except:
+        pass
+        
+    collection = client.create_collection(name=COLLECTION_NAME)
+
+    print(f"4. Generating embeddings and saving to disk...")
     collection.add(documents=documents, metadatas=metadatas, ids=ids)
-    print(f"✅ Success! Database built with {len(documents)} chunks.")
+    print(f"✅ Success! Database rebuilt with {len(documents)} chunks.")
 
 if __name__ == "__main__":
     build_knowledge_base()
