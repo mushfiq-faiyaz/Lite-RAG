@@ -1,14 +1,8 @@
-//http://127.0.0.1:8000/chat/stream   
+// http://127.0.0.1:8000/chat/stream   
 // https://lite-rag.onrender.com/chat/stream
 
-
-
-
 (function() {
-    // ==========================================
-    // CONFIGURATION          
-    // ==========================================
-    const API_URL = "https://lite-rag.onrender.com/chat/stream"; // CHANGE TO LIVE RENDER URL
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; 
     const CONFIG_URL = API_URL.replace('/chat/stream', '/config'); 
     const AUTH_TOKEN = "my_secret_token_123";
     
@@ -28,9 +22,9 @@
     let conversationHistory = [];
     let isTypingGreeting = false; 
 
-    const iconChat = `<svg viewBox="0 0 24 24" fill="${ACCENT_COLOR}" style="width:24px; height:24px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
-    const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.5" stroke-linecap="round" style="width:20px; height:20px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-    const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
+    const iconChat = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:24px; height:24px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
+    const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:20px; height:20px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
+    const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
     const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
     const botAvatar = `<div style="width:24px; height:24px; background:${ACCENT_COLOR}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; flex-shrink:0;">P</div>`;
 
@@ -51,6 +45,7 @@
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: 2px solid ${ACCENT_COLOR}; cursor: pointer;
             box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
             transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; z-index: 999999;
+            color: ${ACCENT_COLOR}; 
         }
         #lr-chat-btn:active { transform: scale(0.92); opacity: 0.8; }
         #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); }
@@ -75,7 +70,7 @@
         }
         
         .lr-header-actions { display: flex; gap: 12px; align-items: center; }
-        #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s, transform 0.2s; }
+        #lr-reset, #lr-close { background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; transition: opacity 0.2s, transform 0.2s; color: ${ACCENT_COLOR}; }
         #lr-reset:active, #lr-close:active { transform: scale(0.9); }
         #lr-reset:hover, #lr-close:hover { opacity: 0.7; }
 
@@ -137,7 +132,9 @@
 
         .lr-msg.bot ul { margin: 6px 0 6px 0; padding-left: 18px; }
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
-        .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-all; }
+        
+        /* FIXED: Changed break-all to break-word so it stops breaking the link */
+        .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
         .lr-msg.lr-typing-bubble { 
             padding: 12px 16px; 
@@ -487,14 +484,6 @@
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         
         html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-        
-        html = html.replace(/(?<!href=")(?<!">)(https?:\/\/[^\s<>"']+)/g, (url) => {
-            const m = url.match(/^(.+?)([.,;:!?)\]]*)$/);
-            if (!m) return url;
-            const clean = m[1];
-            const trail = m[2];
-            return `<a href="${clean}" target="_blank" rel="noopener">${clean}</a>${trail}`;
-        });
 
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
@@ -836,7 +825,6 @@
         let isTyping = false;
         let streamComplete = false; 
 
-        // SMART TYPEWRITER
         function typeWriter() {
             if (textQueue.length === 0) {
                 isTyping = false;
@@ -858,7 +846,6 @@
             }
             isTyping = true;
             
-            // Dynamic chunking: if queue is large, process faster to catch up to stream
             let chunkSize = Math.max(1, Math.floor(textQueue.length / 5));
             if (textQueue.length > 50) chunkSize = Math.floor(textQueue.length / 2);
             
@@ -872,7 +859,6 @@
             
             if (isNearBottom) messages.scrollTop = messages.scrollHeight;
             
-            // 15ms feels smoother than 10ms and prevents CPU stutter
             setTimeout(typeWriter, 15);
         }
 
