@@ -88,27 +88,19 @@ def format_history(history):
     return history_text
 
 def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
-    """
-    Combines Vector and BM25 results using RRF.
-    k is the smoothing constant (default 60 is standard in industry).
-    """
     rrf_scores = {}
-    
-    # Score Vector results
     for rank, doc in enumerate(vector_docs):
         doc_id = doc["id"]
         if doc_id not in rrf_scores:
             rrf_scores[doc_id] = {"data": doc, "score": 0.0}
         rrf_scores[doc_id]["score"] += 1.0 / (k + rank + 1)
         
-    # Score BM25 results
     for rank, doc in enumerate(bm25_docs):
         doc_id = doc["id"]
         if doc_id not in rrf_scores:
             rrf_scores[doc_id] = {"data": doc, "score": 0.0}
         rrf_scores[doc_id]["score"] += 1.0 / (k + rank + 1)
         
-    # Sort by highest RRF score
     sorted_results = sorted(rrf_scores.values(), key=lambda x: x["score"], reverse=True)
     return [item["data"] for item in sorted_results]
 
@@ -117,7 +109,6 @@ def get_context(question: str, history: list):
         search_query = normalize_hyphens(question)
         search_query = fix_typos(search_query)
         
-        # 1. Get Vector Search Results
         vector_results = _collection.query(query_texts=[search_query], n_results=20)
         vector_docs = []
         for i, doc_id in enumerate(vector_results["ids"][0]):
@@ -127,14 +118,12 @@ def get_context(question: str, history: list):
                 "meta": vector_results["metadatas"][0][i],
             })
 
-        # 2. Get BM25 Results
         bm25_docs = []
         if _bm25:
             tokenized_query = search_query.lower().split(" ")
             clean_query = [re.sub(r'[^\w]', '', t) for t in tokenized_query if re.sub(r'[^\w]', '', t)]
             doc_scores = _bm25.get_scores(clean_query)
             
-            # Get top 20 indices
             top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:20]
             for idx in top_bm25_indices:
                 bm25_docs.append({
@@ -143,15 +132,19 @@ def get_context(question: str, history: list):
                     "meta": _all_metadatas[idx],
                 })
 
-        # 3. Apply Reciprocal Rank Fusion
         combined_list = reciprocal_rank_fusion(vector_docs, bm25_docs)
+
+        # DYNAMIC PRICING BOOST (Looks for any numbers)
+        has_price_intent = any(w in search_query.lower() for w in ["price", "cost", "fee", "how much", "finance", "payment"])
+        if has_price_intent:
+            combined_list.sort(key=lambda x: 1 if any(char.isdigit() for char in x["chunk"]) else 0, reverse=True)
 
         context_text = ""
         sources = []
         seen_urls = set()
 
-        # Take top 12 after RRF
-        limit = 12
+        # Limit to 12 to catch finance chunks and multiple doctors
+        limit = 12 
         for item in combined_list[:limit]: 
             chunk = item["chunk"]
             meta = item["meta"]
@@ -173,10 +166,15 @@ def get_context(question: str, history: list):
 
 def get_universal_safety_triggers(question: str):
     q = question.lower()
-    emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe"]
+    emergency_keywords = [
+        "bleed", "bleeding", "severe pain", "swelling", "can't swallow", 
+        "trouble swallowing", "can't breathe", "knocked out", "broken tooth", 
+        "fell out", "trauma", "abscess"
+    ]
+    
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
-            return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, or severe swelling, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+            return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
             
     if any(w in q for w in ["best", "top", "most famous", "recommended"]):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
@@ -213,7 +211,7 @@ Context:
 
 User Question: {search_query}
 
-CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments (e.g., Check-up, Emergency, Invisalign, Implants, Whitening) from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-). NEVER output HTML tags.
+CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-).
 Direct Answer:"""
     else:
         final_prompt = f"""Today's date is {today_date}.
@@ -276,7 +274,7 @@ Context:
 
 User Question: {search_query}
 
-CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments (e.g., Check-up, Emergency, Invisalign, Implants, Whitening) from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-). NEVER output HTML tags.
+CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-).
 Direct Answer:"""
         else:
             final_prompt = f"""Today's date is {today_date}.

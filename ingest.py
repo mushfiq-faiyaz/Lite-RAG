@@ -7,40 +7,33 @@ DOCS_DIR = "docs"
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 
-def chunk_text(text, max_chars=600, overlap_sentences=2):
-    # Clean up extra spaces
-    text = re.sub(r'\n+', ' ', text)
+def chunk_text(text, max_chars=600):
+    # Clean up extra spaces but KEEP paragraph breaks
     text = re.sub(r' +', ' ', text).strip()
     
-    # Split by sentence boundaries (keeps prices like £3590 intact)
-    sentences = re.split(r'(?<=[.!?]) +', text)
-    
+    # Split by double newlines (paragraphs) first
+    paragraphs = re.split(r'\n\s*\n', text)
     chunks = []
-    current_chunk = []
-    current_length = 0
     
-    for sentence in sentences:
-        if current_length + len(sentence) < max_chars:
-            current_chunk.append(sentence)
-            current_length += len(sentence) + 1
-        else:
-            if current_chunk:
-                chunks.append(" ".join(current_chunk))
-            
-            # Sliding window: keep the last N sentences for overlap
-            if overlap_sentences > 0 and len(current_chunk) > overlap_sentences:
-                current_chunk = current_chunk[-overlap_sentences:]
-                current_length = sum(len(s) + 1 for s in current_chunk)
-            else:
-                current_chunk = []
-                current_length = 0
-                
-            current_chunk.append(sentence)
-            current_length += len(sentence) + 1
-            
-    if current_chunk:
-        chunks.append(" ".join(current_chunk))
+    for p in paragraphs:
+        p = p.strip()
+        if not p: continue
         
+        # If the paragraph is small enough, keep it whole
+        if len(p) < max_chars:
+            chunks.append(p)
+        else:
+            # Fallback to sentence splitting if the paragraph is too long
+            sentences = re.split(r'(?<=[.!?]) +', p)
+            current_chunk = ""
+            for sentence in sentences:
+                if len(current_chunk) + len(sentence) < max_chars:
+                    current_chunk += sentence + " "
+                else:
+                    if current_chunk.strip(): chunks.append(current_chunk.strip())
+                    current_chunk = sentence + " "
+            if current_chunk.strip(): chunks.append(current_chunk.strip())
+            
     return chunks
 
 def build_knowledge_base():
@@ -64,7 +57,7 @@ def build_knowledge_base():
                 if filename.endswith('.pdf'):
                     reader = PdfReader(os.path.join(DOCS_DIR, filename))
                     for page in reader.pages:
-                        full_text += (page.extract_text() or "") + "\n"
+                        full_text += (page.extract_text() or "") + "\n\n"
                 elif filename.endswith('.txt'):
                     with open(os.path.join(DOCS_DIR, filename), 'r', encoding='utf-8') as f:
                         full_text = f.read()
@@ -72,7 +65,7 @@ def build_knowledge_base():
                 print(f"   ❌ Failed to read {filename}: {e}. Aborting.")
                 return
             
-            for chunk in chunk_text(full_text, max_chars=600, overlap_sentences=2):
+            for chunk in chunk_text(full_text, max_chars=600):
                 if len(chunk.strip()) < 20: continue
                 enriched_chunk = f"[Source Document: {filename}]\n{chunk}"
                 documents.append(enriched_chunk)

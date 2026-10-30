@@ -32,13 +32,7 @@ PROVIDERS = {
     }
 }
 
-FALLBACK_CHAIN = [
-    "groq_120b", 
-    "groq_20b", 
-    "cohere", 
-    "openrouter", 
-    "groq_qwen"
-]
+FALLBACK_CHAIN = ["groq_120b", "groq_20b", "cohere", "openrouter", "groq_qwen"]
 
 def call_llm(prompt: str, max_tokens: int = 600) -> str:
     last_error = None
@@ -50,8 +44,8 @@ def call_llm(prompt: str, max_tokens: int = 600) -> str:
         
         try:
             print(f"🤖 Trying LLM: {provider_name} ({config['default_model']})...")
-            # FIX: Reduced timeout from 15.0 to 6.0 to prevent slow fallbacks
-            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=6.0)
+            # FIX: Reduced timeout to 3.0 seconds
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=3.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],
@@ -82,8 +76,8 @@ def stream_llm(prompt: str, max_tokens: int = 600):
         
         try:
             print(f"🌊 Streaming LLM: {provider_name}...")
-            # FIX: Reduced timeout from 15.0 to 6.0
-            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=6.0)
+            # FIX: Reduced timeout to 3.0 seconds
+            client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=3.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
                 messages=[{"role": "user", "content": prompt}],
