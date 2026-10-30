@@ -490,7 +490,14 @@
 
     function formatText(text) {
         if (!text) return "";
-        let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        
+        // Safety Net: Strip any raw HTML tags the LLM accidentally outputs
+        let cleanText = text.replace(/<[^>]*>?/gm, function(match) {
+            if (match.includes('<li>')) return '- '; // Convert rogue list items to dashes
+            return ''; // Remove all other tags
+        });
+
+        let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         
         html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
         

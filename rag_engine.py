@@ -65,6 +65,16 @@ def normalize_hyphens(text):
     text = text.replace("x ray", "x-ray")
     return text
 
+def clean_llm_output(text):
+    """Strips rogue HTML tags and fixes split numbers"""
+    if not text: return text
+    # Strip HTML tags just in case the LLM ignores instructions
+    text = re.sub(r'<[^>]+>', '', text)
+    # Fix split currency (£35 90 -> £3590)
+    text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
+    text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
+    return text
+
 def get_context(question: str, history: list):
     try:
         search_query = normalize_hyphens(question)
@@ -78,7 +88,7 @@ def get_context(question: str, history: list):
         sources = []
         seen_urls = set()
 
-        # If it's ANY pricing question, directly read fees.txt
+        # Direct file read for ANY pricing query
         if is_pricing or is_broad_pricing:
             fees_path = os.path.join("docs", "fees.txt")
             
@@ -190,11 +200,9 @@ def ask_bot(question: str, history: list = None):
 Context:
 {context_text}
 
-User Question: Treatment Pricing
+User Question: {search_query}
 
-CRITICAL INSTRUCTION: You are a dental receptionist providing a price list. You MUST list EVERY SINGLE treatment and price found in the context above. Do not summarize. Do not pick just one. List ALL of them as bullet points.
-Format:
-- Treatment Name: £Price
+CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments (e.g., Check-up, Emergency, Invisalign, Implants, Whitening) from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-). NEVER output HTML tags.
 Direct Answer:"""
     else:
         final_prompt = f"""Today's date is {today_date}.
@@ -215,9 +223,7 @@ Direct Answer:"""
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
         
-    answer = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', answer)
-    answer = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', answer)
-    
+    answer = clean_llm_output(answer)
     return {"answer": answer, "sources": sources}
 
 def stream_bot(question: str, history: list = None):
@@ -249,11 +255,9 @@ def stream_bot(question: str, history: list = None):
 Context:
 {context_text}
 
-User Question: Treatment Pricing
+User Question: {search_query}
 
-CRITICAL INSTRUCTION: You are a dental receptionist providing a price list. You MUST list EVERY SINGLE treatment and price found in the context above. Do not summarize. Do not pick just one. List ALL of them as bullet points.
-Format:
-- Treatment Name: £Price
+CRITICAL INSTRUCTION: DO NOT dump the entire 50-item price list. List only the 5 most popular treatments (e.g., Check-up, Emergency, Invisalign, Implants, Whitening) from the context. End with: "Would you like the price for a specific treatment?" Use ONLY plain text with dashes (-). NEVER output HTML tags.
 Direct Answer:"""
         else:
             final_prompt = f"""Today's date is {today_date}.
