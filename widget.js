@@ -189,20 +189,20 @@
             z-index: 99;
             animation: lr-msgIn 0.2s ease-out;
         }
-        .lr-sources-list a { 
+        .lr-sources-list a, .lr-sources-list span { 
             color: #777; font-size: 11px; text-decoration: none; display: block; 
             margin-bottom: 6px; line-height: 1.4;
             word-wrap: break-word; 
             white-space: normal;
         }
-        .lr-sources-list a:last-child { margin-bottom: 0; }
+        .lr-sources-list a:last-child, .lr-sources-list span:last-child { margin-bottom: 0; }
         .lr-sources-list a:hover { color: #333; text-decoration: underline; }
 
         /* PREMIUM QUICK ACTIONS CHIPS */
         .lr-quick-actions {
             display: flex; 
-            flex-direction: column; /* Stack vertically */
-            align-items: flex-start; /* Align left */
+            flex-direction: column; 
+            align-items: flex-start; 
             gap: 8px; 
             margin-top: 8px; 
             padding-left: 32px; 
@@ -228,7 +228,6 @@
         .lr-action-chip svg {
             width: 14px; height: 14px; stroke-width: 2.5; stroke: currentColor; flex-shrink: 0;
         }
-        /* Outline Button Hover */
         .lr-action-chip:hover {
             background: rgba(192, 160, 96, 0.05); 
             border-color: ${ACCENT_COLOR};
@@ -237,7 +236,6 @@
             color: #000;
         }
 
-        /* NEW: PRIMARY FILLED BUTTON (For the first action) */
         .lr-action-chip.lr-action-chip-primary {
             background: ${ACCENT_COLOR};
             border-color: ${ACCENT_COLOR};
@@ -245,7 +243,7 @@
             font-weight: 600;
         }
         .lr-action-chip.lr-action-chip-primary:hover {
-            background: ${ACCENT_COLOR}; /* Keep gold on hover */
+            background: ${ACCENT_COLOR}; 
             color: white;
             filter: brightness(0.95);
             box-shadow: 0 6px 16px rgba(192, 160, 96, 0.3);
@@ -419,7 +417,6 @@
 
     if (IS_DEMO) demoWarning.style.display = "block";
 
-    // Fetch dynamic config from backend
     fetch(CONFIG_URL)
         .then(res => res.json())
         .then(data => {
@@ -525,7 +522,12 @@
         if (hasSrc) {
             const formatted = sources.map(s => {
                 const url = s.split(' ')[0];
-                return `<a href="${url}" target="_blank">${s}</a>`;
+                // FIX: Only render as link if it starts with http
+                if (url.startsWith("http")) {
+                    return `<a href="${url}" target="_blank">${s}</a>`;
+                } else {
+                    return `<span>${s}</span>`;
+                }
             }).join("");
             html += `
                 <details class="lr-sources-details">
@@ -573,7 +575,6 @@
         sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog));
     }
 
-    // SVG icon mapping for the quick action chips
     const svgIcons = {
         "book appointment": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
         "treatment pricing": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
@@ -625,7 +626,6 @@
                     clearInterval(interval);
                     botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
                     
-                    // RENDER QUICK ACTIONS
                     if (showQuickActions && QUICK_ACTIONS.length > 0) {
                         const chipsRow = document.createElement('div');
                         chipsRow.className = 'lr-quick-actions';
@@ -635,12 +635,10 @@
                             const chip = document.createElement('button');
                             chip.className = 'lr-action-chip';
                             
-                            // NEW: Make the first button the primary (gold) one
                             if (index === 0) {
                                 chip.classList.add('lr-action-chip-primary');
                             }
                             
-                            // Match text to SVG
                             const lowerAction = action.toLowerCase();
                             const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
                             
