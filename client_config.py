@@ -33,15 +33,27 @@ INSTANT_ANSWERS = {
         "response": f"You can email us at {CLINIC_EMAIL}."
     },
     "booking_link": {
-        "keywords": ["booking link", "book online", "how to book", "booking url", "booking"],
+        # Added "book appointment" to catch the Quick Action button
+        "keywords": ["booking link", "book online", "how to book", "booking url", "booking", "book appointment"],
         "response": f"Here is the booking link: [Book online]({BOOKING_URL})"
+    },
+    "broad_pricing": {
+        # Added "treatment pricing" to catch the Quick Action button
+        "keywords": ["treatment pricing", "price list", "all prices", "pricing"],
+        "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide."
+    },
+    "emergency_info": {
+        # Added "emergency dentist" and "emergency" to catch the Quick Action button
+        "keywords": ["emergency dentist", "emergency"],
+        "response": f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
     },
     "hours_weekend": {
         "keywords": ["saturday", "sunday", "weekend"],
         "response": "We are closed on Saturdays and Sundays. For out-of-hours emergencies, please call NHS 111."
     },
     "hours_weekday": {
-        "keywords": ["hours", "open", "time", "monday", "tuesday", "wednesday", "thursday", "friday"],
+        # Added "opening hours" to catch the Quick Action button
+        "keywords": ["hours", "open", "time", "monday", "tuesday", "wednesday", "thursday", "friday", "opening hours"],
         "response": "We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
     }
 }

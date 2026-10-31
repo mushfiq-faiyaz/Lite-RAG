@@ -9,6 +9,7 @@
     let CLIENT_NAME = "Pall Mall Dental";
     let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
+    let INSTANT_ANSWERS = {}; 
     
     const PRIMARY_COLOR = "#1A1A1A"; 
     const ACCENT_COLOR = "#C0A060"; 
@@ -83,7 +84,6 @@
             flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
-            /* REMOVED scroll-behavior: smooth; to stop the browser from forcing the scroll */
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -146,7 +146,6 @@
             width: fit-content;
         }
         
-        /* SUBTLE GREY THINKING STATE */
         .lr-luxury-thinking {
             font-size: 13px;
             color: #888;
@@ -409,6 +408,7 @@
 
     let isOpen = false;
     let isNearBottom = true;
+    let autoScrollLocked = false;
 
     if (IS_DEMO) demoWarning.style.display = "block";
 
@@ -421,11 +421,19 @@
             }
             if (data.quick_actions) QUICK_ACTIONS = data.quick_actions;
             if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
+            if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers; 
         })
         .catch(err => console.log("Using default config", err));
 
     messages.addEventListener('scroll', () => {
-        isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100;
+        const isAtBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 50;
+        if (!isAtBottom && !isOpen) {
+            autoScrollLocked = true;
+        }
+        if (isAtBottom) {
+            autoScrollLocked = false;
+        }
+        isNearBottom = isAtBottom;
     });
 
     function checkLimits() {
@@ -626,7 +634,7 @@
             messages.appendChild(botRow);
         }
         
-        if (isNearBottom) {
+        if (isNearBottom && !autoScrollLocked) {
             setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
         }
 
@@ -665,11 +673,53 @@
                             
                             chip.innerHTML = `${iconSvg} <span>${action}</span>`;
                             
+                            // INSTANT QUICK ACTIONS (FRONTEND FALLBACK)
                             chip.onclick = () => {
                                 const existingChips = document.getElementById('lr-initial-chips');
                                 if (existingChips) existingChips.remove();
-                                input.value = action;
-                                sendMessage();
+                                
+                                let instantResponse = null;
+                                
+                                // 1. Try to find it in the backend INSTANT_ANSWERS
+                                if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
+                                    for (const key in INSTANT_ANSWERS) {
+                                        const data = INSTANT_ANSWERS[key];
+                                        if (data.keywords.some(kw => lowerAction.includes(kw))) {
+                                            instantResponse = data.response;
+                                            break;
+                                        }
+                                    }
+                                } 
+                                
+                                // 2. If backend failed, use Frontend Fallback
+                                if (!instantResponse) {
+                                    if (lowerAction.includes("book appointment")) {
+                                        instantResponse = `Here is the booking link: [Book online](https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02)`;
+                                    } else if (lowerAction.includes("treatment pricing")) {
+                                        instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
+                                    } else if (lowerAction.includes("emergency dentist")) {
+                                        instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.";
+                                    } else if (lowerAction.includes("opening hours")) {
+                                        instantResponse = "We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
+                                    }
+                                }
+
+                                if (instantResponse) {
+                                    const t = getTime();
+                                    renderMessage('user', action, t);
+                                    chatLog.push({ role: 'user', content: action, time: t });
+                                    
+                                    const bt = getTime();
+                                    renderMessage('bot', instantResponse, bt);
+                                    chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
+                                    saveChat();
+                                    
+                                    messages.scrollTop = messages.scrollHeight;
+                                    incrementLimits();
+                                } else {
+                                    input.value = action;
+                                    sendMessage();
+                                }
                             };
                             chipsRow.appendChild(chip);
                         });
@@ -681,8 +731,8 @@
                         }
                     }
                 }
-            }, 25); 
-        }, 1200);
+            }, 15); 
+        }, 500);
     }
 
     function loadChat() {
@@ -846,8 +896,8 @@
         input.disabled = true;
         sendBtn.disabled = true;
 
-        // Scroll to bottom when user sends message
         isNearBottom = true; 
+        autoScrollLocked = false;
         messages.scrollTop = messages.scrollHeight;
 
         const botRow = document.createElement('div');
@@ -908,7 +958,7 @@
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
             
-            // NO SCROLLING HERE. The user can read in peace.
+            // NO AUTO SCROLL HERE. User reads in peace.
             
             setTimeout(typeWriter, 15);
         }
