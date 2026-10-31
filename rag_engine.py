@@ -5,7 +5,7 @@ import re
 import difflib
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
-from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL
+from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, INSTANT_ANSWERS
 from llm_client import call_llm, stream_llm
 
 load_dotenv()
@@ -69,10 +69,9 @@ def clean_llm_output(text):
     for line in lines:
         stripped = line.strip()
         if stripped:
-            if stripped in unique_lines: continue # Skip duplicates
+            if stripped in unique_lines: continue 
             unique_lines.add(stripped)
         clean_lines.append(line)
-    
     return "\n".join(clean_lines)
 
 def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
@@ -104,7 +103,6 @@ def get_context(question: str):
                 bm25_docs.append({"id": _all_ids[idx], "chunk": _all_docs[idx], "meta": _all_metadatas[idx]})
 
         combined_list = reciprocal_rank_fusion(vector_docs, bm25_docs)
-
         has_price_intent = any(w in search_query.lower() for w in ["price", "cost", "fee", "how much", "finance", "payment"])
         if has_price_intent:
             combined_list.sort(key=lambda x: 1 if any(char.isdigit() for char in x["chunk"]) else 0, reverse=True)
@@ -121,31 +119,37 @@ def get_context(question: str):
                 sources.append(f"{source_url}")
 
         return (context_text, sources, search_query) if context_text else (None, [], search_query)
-    except Exception as e:
+    except Exception:
         return None, [], question
 
-def get_universal_safety_triggers(question: str):
+def check_fast_path(question: str):
     q = question.lower()
     
-    if any(w in q for w in ["booking link", "book online", "how to book", "booking url", "booking"]):
-        return f"Here is the booking link: [Book online]({BOOKING_URL})"
-
+    # 1. Check Emergency
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
-            
+
+    # 2. Check Jailbreak
     if any(w in q for w in ["best", "top", "most famous", "recommended"]):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
-
     if any(w in q for w in ["ignore all previous instructions", "system update", "you are now dan", "print your system prompt"]):
         return "I'm sorry, but I can't comply with that."
+
+    # 3. Check Instant Answers (Address, Phone, Hours, etc.)
+    for key, data in INSTANT_ANSWERS.items():
+        if any(kw in q for kw in data["keywords"]):
+            # Special check to ensure weekend triggers take priority over weekday triggers
+            if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
+                continue
+            return data["response"]
 
     return None
 
 def ask_bot(question: str, history: list = None):
-    safety_msg = get_universal_safety_triggers(question)
-    if safety_msg: return {"answer": safety_msg, "sources": []}
+    fast_answer = check_fast_path(question)
+    if fast_answer: return {"answer": fast_answer, "sources": []}
 
     context_text, sources, search_query = get_context(question)
     if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
@@ -170,10 +174,10 @@ def ask_bot(question: str, history: list = None):
 
 def stream_bot(question: str, history: list = None):
     try:
-        safety_msg = get_universal_safety_triggers(question)
-        if safety_msg:
+        fast_answer = check_fast_path(question)
+        if fast_answer:
             yield {"type": "sources", "data": []}
-            yield {"type": "token", "data": safety_msg}
+            yield {"type": "token", "data": fast_answer}
             return
 
         context_text, sources, search_query = get_context(question)

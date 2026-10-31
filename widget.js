@@ -18,6 +18,11 @@
     const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
     const CLINIC_EMAIL = "info@pallmalldental.co.uk";
 
+    // LIMITS
+    const MAX_SESSION_LIMIT = 12;
+    const MAX_DAILY_LIMIT = 8;
+    let sessionCount = 0;
+
     let chatLog = []; 
     let conversationHistory = [];
     let isTypingGreeting = false; 
@@ -132,10 +137,10 @@
 
         .lr-msg.bot ul { margin: 6px 0 6px 0; padding-left: 18px; }
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
-        
-        /* FIXED: Changed break-all to break-word so it stops breaking the link */
+        /* FIXED: break-word stops the 'e' bug */
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
+        /* LUXURY THINKING STATE */
         .lr-msg.lr-typing-bubble { 
             padding: 12px 16px; 
             display: flex; 
@@ -143,11 +148,18 @@
             justify-content: center; 
             width: fit-content;
         }
-        .lr-typing-container { display: flex; align-items: center; gap: 4px; height: 16px; }
-        .lr-typing-container span { width: 5px; height: 5px; background: #999; border-radius: 50%; animation: lr-bounce 1.4s infinite ease-in-out both; }
-        .lr-typing-container span:nth-child(1) { animation-delay: -0.32s; }
-        .lr-typing-container span:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes lr-bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
+        .lr-luxury-thinking {
+            font-size: 13px;
+            color: ${ACCENT_COLOR};
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            animation: lr-shimmer 1.5s infinite;
+        }
+        @keyframes lr-shimmer {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
 
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
@@ -418,6 +430,34 @@
         isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
     });
 
+    // LIMIT LOGIC
+    function checkLimits() {
+        const today = new Date().toISOString().split('T')[0];
+        let limitData = JSON.parse(localStorage.getItem("ranfie_limit_data") || "{}");
+        
+        if (limitData.date !== today) {
+            limitData = { date: today, count: 0 };
+            localStorage.setItem("ranfie_limit_data", JSON.stringify(limitData));
+        }
+
+        if (limitData.count >= MAX_DAILY_LIMIT || sessionCount >= MAX_SESSION_LIMIT) {
+            input.disabled = true;
+            sendBtn.disabled = true;
+            input.placeholder = "Limit reached. Please call the clinic.";
+            return false;
+        }
+        return true;
+    }
+
+    function incrementLimits() {
+        sessionCount++;
+        const today = new Date().toISOString().split('T')[0];
+        let limitData = JSON.parse(localStorage.getItem("ranfie_limit_data") || "{}");
+        limitData.count = (limitData.count || 0) + 1;
+        localStorage.setItem("ranfie_limit_data", JSON.stringify(limitData));
+        checkLimits();
+    }
+
     function openChat() {
         isOpen = true;
         win.classList.add('lr-open');
@@ -576,7 +616,10 @@
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
-        botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
+        
+        // LUXURY THINKING STATE
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Reviewing clinic data...</div>';
+        
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         
@@ -645,7 +688,7 @@
                     if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                 }
             }, 25); 
-        }, 800); 
+        }, 1200); // Slightly longer initial delay so they see the luxury text
     }
 
     function loadChat() {
@@ -677,6 +720,7 @@
             if (saved) {
                 chatLog = JSON.parse(saved);
                 conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+                sessionCount = chatLog.filter(m => m.role === 'user').length;
                 
                 const spacer = document.createElement('div');
                 spacer.className = 'lr-spacer';
@@ -687,6 +731,7 @@
                 });
 
                 messages.scrollTop = messages.scrollHeight;
+                checkLimits();
             } else {
                 const timeNow = getTime();
                 const dateStr = new Date().toLocaleDateString('en-GB');
@@ -699,6 +744,7 @@
                 chatLog = []; 
                 chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
                 renderMessage('system', systemMsg, timeNow);
+                checkLimits();
             }
         }
     }
@@ -729,6 +775,7 @@
 
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);
+        checkLimits();
     };
 
     loadChat();
@@ -752,6 +799,7 @@
         sessionStorage.removeItem("ranfie_chat_log");
         chatLog = [];
         conversationHistory = [];
+        sessionCount = 0;
         isTypingGreeting = false; 
         
         loadChat(); 
@@ -780,9 +828,12 @@
     };
 
     async function sendMessage() {
+        if (!checkLimits()) return;
+
         const text = input.value.trim();
         if (!text) return;
 
+        incrementLimits();
         const timeNow = getTime();
         
         const existingChips = document.getElementById('lr-initial-chips');
@@ -805,7 +856,10 @@
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
-        botDiv.innerHTML = '<div class="lr-typing-container"><span></span><span></span><span></span></div>';
+        
+        // LUXURY THINKING STATE
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Reviewing the fee guide...</div>';
+        
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         
@@ -841,6 +895,7 @@
                     }
                     
                     if (isNearBottom) messages.scrollTop = messages.scrollHeight;
+                    checkLimits();
                 }
                 return;
             }
@@ -906,6 +961,7 @@
                     clearInterval(waitForTyping);
                     input.disabled = false;
                     sendBtn.disabled = false;
+                    checkLimits();
                 }
             }, 50);
 
@@ -913,6 +969,7 @@
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
             input.disabled = false;
             sendBtn.disabled = false;
+            checkLimits();
         }
     }
 })();
