@@ -89,7 +89,7 @@ def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
 
 def get_context(search_query: str):
     try:
-        search_query = fix_typos(normalize_hyphens(search_query))
+        search_query = normalize_hyphens(search_query)
         
         vector_results = _collection.query(query_texts=[search_query], n_results=20)
         vector_docs = [{"id": id, "chunk": vector_results["documents"][0][i], "meta": vector_results["metadatas"][0][i]} for i, id in enumerate(vector_results["ids"][0])]
@@ -149,31 +149,35 @@ def ask_bot(question: str, history: list = None):
 
     if history is None: history = []
 
-    # QUERY REWRITING: Combine last user msg + current msg for better RAG search
-    search_query = question
-    if len(history) > 0:
+    # FIX: Fix typos BEFORE sending to the LLM so it doesn't get confused by the strict rules
+    fixed_question = fix_typos(normalize_hyphens(question))
+
+    # SMART QUERY REWRITING
+    # Only combine with previous question if the user uses a pronoun (he, she, it, etc.)
+    search_query = fixed_question
+    pronouns = ["he", "she", "it", "they", "his", "her", "its", "them", "there"]
+    if len(history) > 0 and any(p in fixed_question.lower().split() for p in pronouns):
         last_user_msg = [m for m in history if m["role"] == "user"]
         if last_user_msg:
-            search_query = f"{last_user_msg[-1]['content']} {question}"
+            search_query = f"{last_user_msg[-1]['content']} {fixed_question}"
 
     context_text, sources = get_context(search_query)
     if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
-    is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
+    is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
     
     system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
     if is_broad_pricing:
         system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
 
-    # BUILD MESSAGES ARRAY
     messages = [{"role": "system", "content": system_content}]
     
-    # Add last 4 messages for context
     for msg in history[-4:]:
         messages.append({"role": msg["role"], "content": msg["content"]})
         
-    messages.append({"role": "user", "content": question})
+    # Send the FIXED question to the LLM
+    messages.append({"role": "user", "content": fixed_question})
 
     try:
         answer = call_llm(messages)
@@ -195,12 +199,16 @@ def stream_bot(question: str, history: list = None):
 
         if history is None: history = []
 
-        # QUERY REWRITING
-        search_query = question
-        if len(history) > 0:
+        # FIX: Fix typos BEFORE sending to the LLM
+        fixed_question = fix_typos(normalize_hyphens(question))
+
+        # SMART QUERY REWRITING
+        search_query = fixed_question
+        pronouns = ["he", "she", "it", "they", "his", "her", "its", "them", "there"]
+        if len(history) > 0 and any(p in fixed_question.lower().split() for p in pronouns):
             last_user_msg = [m for m in history if m["role"] == "user"]
             if last_user_msg:
-                search_query = f"{last_user_msg[-1]['content']} {question}"
+                search_query = f"{last_user_msg[-1]['content']} {fixed_question}"
 
         context_text, sources = get_context(search_query)
         if not context_text:
@@ -211,19 +219,18 @@ def stream_bot(question: str, history: list = None):
         yield {"type": "sources", "data": sources}
 
         today_date = datetime.datetime.now().strftime("%B %d, %Y")
-        is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
+        is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
         
         system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
         if is_broad_pricing:
             system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
 
-        # BUILD MESSAGES ARRAY
         messages = [{"role": "system", "content": system_content}]
         
         for msg in history[-4:]:
             messages.append({"role": msg["role"], "content": msg["content"]})
             
-        messages.append({"role": "user", "content": question})
+        messages.append({"role": "user", "content": fixed_question})
 
         try:
             for token in stream_llm(messages):

@@ -18,7 +18,6 @@
     const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
     const CLINIC_EMAIL = "info@pallmalldental.co.uk";
 
-    // LIMITS
     const MAX_SESSION_LIMIT = 12;
     const MAX_DAILY_LIMIT = 8;
     let sessionCount = 0;
@@ -84,7 +83,7 @@
             flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
-            scroll-behavior: smooth; 
+            /* REMOVED scroll-behavior: smooth; to stop the browser from forcing the scroll */
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -137,10 +136,8 @@
 
         .lr-msg.bot ul { margin: 6px 0 6px 0; padding-left: 18px; }
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
-        /* FIXED: break-word stops the 'e' bug */
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
-        /* LUXURY THINKING STATE */
         .lr-msg.lr-typing-bubble { 
             padding: 12px 16px; 
             display: flex; 
@@ -148,11 +145,12 @@
             justify-content: center; 
             width: fit-content;
         }
+        
+        /* SUBTLE GREY THINKING STATE */
         .lr-luxury-thinking {
             font-size: 13px;
-            color: ${ACCENT_COLOR};
-            font-weight: 600;
-            letter-spacing: 0.5px;
+            color: #888;
+            font-weight: 500;
             animation: lr-shimmer 1.5s infinite;
         }
         @keyframes lr-shimmer {
@@ -427,10 +425,9 @@
         .catch(err => console.log("Using default config", err));
 
     messages.addEventListener('scroll', () => {
-        isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 60;
+        isNearBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 100;
     });
 
-    // LIMIT LOGIC
     function checkLimits() {
         const today = new Date().toISOString().split('T')[0];
         let limitData = JSON.parse(localStorage.getItem("ranfie_limit_data") || "{}");
@@ -617,8 +614,7 @@
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
-        // LUXURY THINKING STATE
-        botDiv.innerHTML = '<div class="lr-luxury-thinking">Reviewing clinic data...</div>';
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
@@ -630,9 +626,9 @@
             messages.appendChild(botRow);
         }
         
-        setTimeout(() => {
-            if (isNearBottom) messages.scrollTop = messages.scrollHeight;
-        }, 20);
+        if (isNearBottom) {
+            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
+        }
 
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
@@ -645,7 +641,7 @@
                 if (i < text.length) {
                     currentText += text[i];
                     botDiv.innerHTML = `<div class="lr-msg-text">${formatText(currentText)}</div>`;
-                    if (isNearBottom) messages.scrollTop = messages.scrollHeight;
+                    // NO AUTO SCROLL HERE.
                     i++;
                 } else {
                     clearInterval(interval);
@@ -684,11 +680,9 @@
                             messages.appendChild(chipsRow);
                         }
                     }
-                    
-                    if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                 }
             }, 25); 
-        }, 1200); // Slightly longer initial delay so they see the luxury text
+        }, 1200);
     }
 
     function loadChat() {
@@ -852,13 +846,16 @@
         input.disabled = true;
         sendBtn.disabled = true;
 
+        // Scroll to bottom when user sends message
+        isNearBottom = true; 
+        messages.scrollTop = messages.scrollHeight;
+
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
-        // LUXURY THINKING STATE
-        botDiv.innerHTML = '<div class="lr-luxury-thinking">Reviewing the fee guide...</div>';
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
@@ -894,7 +891,6 @@
                         botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
                     }
                     
-                    if (isNearBottom) messages.scrollTop = messages.scrollHeight;
                     checkLimits();
                 }
                 return;
@@ -912,7 +908,7 @@
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
             
-            if (isNearBottom) messages.scrollTop = messages.scrollHeight;
+            // NO SCROLLING HERE. The user can read in peace.
             
             setTimeout(typeWriter, 15);
         }
