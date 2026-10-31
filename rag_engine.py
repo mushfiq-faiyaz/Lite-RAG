@@ -87,9 +87,9 @@ def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
     sorted_results = sorted(rrf_scores.values(), key=lambda x: x["score"], reverse=True)
     return [item["data"] for item in sorted_results]
 
-def get_context(question: str):
+def get_context(search_query: str):
     try:
-        search_query = fix_typos(normalize_hyphens(question))
+        search_query = fix_typos(normalize_hyphens(search_query))
         
         vector_results = _collection.query(query_texts=[search_query], n_results=20)
         vector_docs = [{"id": id, "chunk": vector_results["documents"][0][i], "meta": vector_results["metadatas"][0][i]} for i, id in enumerate(vector_results["ids"][0])]
@@ -118,29 +118,25 @@ def get_context(question: str):
                 seen_urls.add(source_url)
                 sources.append(f"{source_url}")
 
-        return (context_text, sources, search_query) if context_text else (None, [], search_query)
+        return (context_text, sources) if context_text else (None, [])
     except Exception:
-        return None, [], question
+        return None, []
 
 def check_fast_path(question: str):
     q = question.lower()
     
-    # 1. Check Emergency
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
 
-    # 2. Check Jailbreak
     if any(w in q for w in ["best", "top", "most famous", "recommended"]):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
     if any(w in q for w in ["ignore all previous instructions", "system update", "you are now dan", "print your system prompt"]):
         return "I'm sorry, but I can't comply with that."
 
-    # 3. Check Instant Answers (Address, Phone, Hours, etc.)
     for key, data in INSTANT_ANSWERS.items():
         if any(kw in q for kw in data["keywords"]):
-            # Special check to ensure weekend triggers take priority over weekday triggers
             if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
                 continue
             return data["response"]
@@ -151,19 +147,36 @@ def ask_bot(question: str, history: list = None):
     fast_answer = check_fast_path(question)
     if fast_answer: return {"answer": fast_answer, "sources": []}
 
-    context_text, sources, search_query = get_context(question)
+    if history is None: history = []
+
+    # QUERY REWRITING: Combine last user msg + current msg for better RAG search
+    search_query = question
+    if len(history) > 0:
+        last_user_msg = [m for m in history if m["role"] == "user"]
+        if last_user_msg:
+            search_query = f"{last_user_msg[-1]['content']} {question}"
+
+    context_text, sources = get_context(search_query)
     if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
     
+    system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
     if is_broad_pricing:
-        final_prompt = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes.\nDirect Answer:"
-    else:
-        final_prompt = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}\nDirect Answer:"
+        system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
+
+    # BUILD MESSAGES ARRAY
+    messages = [{"role": "system", "content": system_content}]
+    
+    # Add last 4 messages for context
+    for msg in history[-4:]:
+        messages.append({"role": msg["role"], "content": msg["content"]})
+        
+    messages.append({"role": "user", "content": question})
 
     try:
-        answer = call_llm(final_prompt)
+        answer = call_llm(messages)
     except Exception:
         return {"answer": FALLBACK_MSG, "sources": []}
 
@@ -180,7 +193,16 @@ def stream_bot(question: str, history: list = None):
             yield {"type": "token", "data": fast_answer}
             return
 
-        context_text, sources, search_query = get_context(question)
+        if history is None: history = []
+
+        # QUERY REWRITING
+        search_query = question
+        if len(history) > 0:
+            last_user_msg = [m for m in history if m["role"] == "user"]
+            if last_user_msg:
+                search_query = f"{last_user_msg[-1]['content']} {question}"
+
+        context_text, sources = get_context(search_query)
         if not context_text:
             yield {"type": "sources", "data": []}
             yield {"type": "token", "data": FALLBACK_MSG}
@@ -191,13 +213,20 @@ def stream_bot(question: str, history: list = None):
         today_date = datetime.datetime.now().strftime("%B %d, %Y")
         is_broad_pricing = any(w in question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
         
+        system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
         if is_broad_pricing:
-            final_prompt = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes.\nDirect Answer:"
-        else:
-            final_prompt = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}\n\nUser Question: {search_query}\nDirect Answer:"
+            system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
+
+        # BUILD MESSAGES ARRAY
+        messages = [{"role": "system", "content": system_content}]
+        
+        for msg in history[-4:]:
+            messages.append({"role": msg["role"], "content": msg["content"]})
+            
+        messages.append({"role": "user", "content": question})
 
         try:
-            for token in stream_llm(final_prompt):
+            for token in stream_llm(messages):
                 yield {"type": "token", "data": token}
         except Exception:
             yield {"type": "token", "data": FALLBACK_MSG}

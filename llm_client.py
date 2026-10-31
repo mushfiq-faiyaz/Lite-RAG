@@ -14,7 +14,7 @@ PROVIDERS = {
 
 FALLBACK_CHAIN = ["groq_120b", "groq_20b", "cohere", "openrouter", "groq_qwen"]
 
-def call_llm(prompt: str, max_tokens: int = 600) -> str:
+def call_llm(messages: list, max_tokens: int = 600) -> str:
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)
@@ -27,7 +27,7 @@ def call_llm(prompt: str, max_tokens: int = 600) -> str:
             client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=5.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 temperature=0.1,
                 max_tokens=max_tokens
             )
@@ -41,7 +41,7 @@ def call_llm(prompt: str, max_tokens: int = 600) -> str:
             
     raise Exception(f"All AI models failed: {last_error}")
 
-def stream_llm(prompt: str, max_tokens: int = 600):
+def stream_llm(messages: list, max_tokens: int = 600):
     last_error = None
     for provider_name in FALLBACK_CHAIN:
         config = PROVIDERS.get(provider_name)
@@ -54,7 +54,7 @@ def stream_llm(prompt: str, max_tokens: int = 600):
             client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=5.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 temperature=0.1,
                 max_tokens=max_tokens,
                 stream=True
