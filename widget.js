@@ -528,6 +528,15 @@
 
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         
+        // AUTO-BOLD IMPORTANT INFO (Prices, Emails, Phone Numbers)
+        // 1. Prices (e.g., £1900, $460.00, €350)
+        html = html.replace(/([£$€]\s?[\d,]+(?:\.\d{2})?)/g, '<strong>$1</strong>');
+        // 2. Emails
+        html = html.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<strong>$1</strong>');
+        // 3. Phone Numbers (Updated to catch 020 7766 7150 and 07700 900123)
+        html = html.replace(/\b(0\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4})\b/g, '<strong>$1</strong>');
+
+        // Markdown Links
         html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -673,14 +682,12 @@
                             
                             chip.innerHTML = `${iconSvg} <span>${action}</span>`;
                             
-                            // INSTANT QUICK ACTIONS (FRONTEND FALLBACK)
                             chip.onclick = () => {
                                 const existingChips = document.getElementById('lr-initial-chips');
                                 if (existingChips) existingChips.remove();
                                 
                                 let instantResponse = null;
                                 
-                                // 1. Try to find it in the backend INSTANT_ANSWERS
                                 if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
                                     for (const key in INSTANT_ANSWERS) {
                                         const data = INSTANT_ANSWERS[key];
@@ -691,7 +698,6 @@
                                     }
                                 } 
                                 
-                                // 2. If backend failed, use Frontend Fallback
                                 if (!instantResponse) {
                                     if (lowerAction.includes("book appointment")) {
                                         instantResponse = `Here is the booking link: [Book online](https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02)`;
