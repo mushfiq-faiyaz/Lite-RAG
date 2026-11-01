@@ -84,7 +84,7 @@
             flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
-            overflow-anchor: none; /* Stops browser from auto-scrolling */
+            overflow-anchor: none; /* CRITICAL: Stops browser from auto-scrolling */
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -147,6 +147,7 @@
             width: fit-content;
         }
         
+        /* PREMIUM GREY SHIMMER TEXT */
         .lr-luxury-thinking {
             font-size: 13px;
             color: #888;
@@ -627,6 +628,7 @@
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
+        // RESTORED PREMIUM THINKING STATE
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
@@ -643,6 +645,7 @@
             setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
         }
 
+        // INSTANT RENDER FOR GREETING
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
             botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
@@ -719,7 +722,7 @@
                     messages.appendChild(chipsRow);
                 }
             }
-        }, 300);
+        }, 300); 
     }
 
     function loadChat() {
@@ -894,6 +897,7 @@
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
+        // RESTORED PREMIUM THINKING STATE
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
@@ -907,7 +911,9 @@
         let accumulatedText = "";
         let currentSources = [];
         let isFirstChunk = true;
+        let hasScrolled = false; 
         let streamComplete = false; 
+        let requestStartTime = Date.now(); // Track when the request started
 
         try {
             const res = await fetch(API_URL, {
@@ -943,8 +949,8 @@
                             isFirstChunk = false;
                         }
                         
-                        // ONLY ACCUMULATE THE TEXT, DO NOT RENDER TO SCREEN YET
                         accumulatedText += event.data;
+                        // DO NOT RENDER UNTIL DONE.
                     }
                 }
             }
@@ -954,19 +960,27 @@
             saveChat();
             conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
             
-            // RENDER THE WHOLE BLOCK OF TEXT AT ONCE
-            if (accumulatedText.trim() === "") {
-                botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
-            } else {
-                botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
-            }
+            // PREMIUM FIX: If it's a cache hit (less than 600ms), wait for the animation to look good.
+            const timeElapsed = Date.now() - requestStartTime;
+            const delay = Math.max(0, 600 - timeElapsed); 
             
-            // Lock the scroll back to the user's question after the whole text dumps
-            container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
-            
-            input.disabled = false;
-            sendBtn.disabled = false;
-            checkLimits();
+            setTimeout(() => {
+                if (accumulatedText.trim() === "") {
+                    botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
+                } else {
+                    botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
+                }
+                
+                if (!hasScrolled) {
+                    hasScrolled = true;
+                    // Lock the scroll to exactly 60% of the screen height
+                    container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
+                }
+                
+                input.disabled = false;
+                sendBtn.disabled = false;
+                checkLimits();
+            }, delay);
 
         } catch (error) {
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
