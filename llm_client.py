@@ -5,14 +5,41 @@ from dotenv import load_dotenv
 load_dotenv()
 
 PROVIDERS = {
-    "groq_120b": {"base_url": "https://api.groq.com/openai/v1", "api_key_env": "GROQ_API_KEY", "default_model": "openai/gpt-oss-120b"},
-    "groq_20b": {"base_url": "https://api.groq.com/openai/v1", "api_key_env": "GROQ_API_KEY", "default_model": "openai/gpt-oss-20b"},
-    "cohere": {"base_url": "https://api.cohere.ai/compatibility/v1", "api_key_env": "COHERE_API_KEY", "default_model": "command-a-03-2025"},
-    "openrouter": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY", "default_model": "openrouter/free"},
-    "groq_qwen": {"base_url": "https://api.groq.com/openai/v1", "api_key_env": "GROQ_API_KEY", "default_model": "qwen/qwen3.8-27b"}
+    "groq_20b": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key_env": "GROQ_API_KEY",
+        "default_model": "openai/gpt-oss-20b"
+    },
+    "groq_qwen": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key_env": "GROQ_API_KEY",
+        "default_model": "qwen/qwen3.8-27b"
+    },
+    "groq_120b": {
+        "base_url": "https://api.groq.com/openai/v1",
+        "api_key_env": "GROQ_API_KEY",
+        "default_model": "openai/gpt-oss-120b"
+    },
+    "cohere": {
+        "base_url": "https://api.cohere.ai/compatibility/v1",
+        "api_key_env": "COHERE_API_KEY",
+        "default_model": "command-a-03-2025" 
+    },
+    "openrouter": {
+        "base_url": "https://openrouter.ai/api/v1",
+        "api_key_env": "OPENROUTER_API_KEY",
+        "default_model": "openrouter/free" 
+    }
 }
 
-FALLBACK_CHAIN = ["groq_120b", "groq_20b", "cohere", "openrouter", "groq_qwen"]
+# THE NEW FAST FALLBACK CHAIN
+FALLBACK_CHAIN = [
+    "groq_20b", 
+    "groq_qwen", 
+    "groq_120b", 
+    "cohere", 
+    "openrouter"
+]
 
 def call_llm(messages: list, max_tokens: int = 600) -> str:
     last_error = None
@@ -23,7 +50,7 @@ def call_llm(messages: list, max_tokens: int = 600) -> str:
         if not api_key: continue
         
         try:
-            print(f"🤖 Trying LLM: {provider_name}...")
+            print(f"🤖 Trying LLM: {provider_name} ({config['default_model']})...")
             client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=5.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
@@ -31,15 +58,19 @@ def call_llm(messages: list, max_tokens: int = 600) -> str:
                 temperature=0.1,
                 max_tokens=max_tokens
             )
+            
             content = response.choices[0].message.content
-            if content is None or len(content.strip()) == 0: raise Exception("Empty")
+            if content is None or len(content.strip()) == 0:
+                raise Exception("Received empty response (NoneType)")
+                
+            print(f"✅ Success with {provider_name}")
             return content.strip()
         except Exception as e:
-            print(f"❌ {provider_name} failed.")
+            print(f"❌ {provider_name} failed: {e}")
             last_error = str(e)
             continue
             
-    raise Exception(f"All AI models failed: {last_error}")
+    raise Exception(f"All AI models failed. Last error: {last_error}")
 
 def stream_llm(messages: list, max_tokens: int = 600):
     last_error = None
@@ -50,7 +81,7 @@ def stream_llm(messages: list, max_tokens: int = 600):
         if not api_key: continue
         
         try:
-            print(f"🌊 Streaming LLM: {provider_name}...")
+            print(f"🌊 Streaming LLM: {provider_name} ({config['default_model']})...")
             client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=5.0)
             response = client.chat.completions.create(
                 model=config["default_model"],
@@ -64,7 +95,8 @@ def stream_llm(messages: list, max_tokens: int = 600):
                     yield chunk.choices[0].delta.content
             return
         except Exception as e:
-            print(f"❌ Stream failed on {provider_name}.")
+            print(f"❌ Stream failed on {provider_name}: {e}")
             last_error = str(e)
             continue
-    raise Exception(f"All AI models failed: {last_error}")
+            
+    raise Exception(f"All AI models failed to stream. Last error: {last_error}")
