@@ -84,7 +84,7 @@
             flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
-            overflow-anchor: none; /* CRITICAL: Stops browser from auto-scrolling */
+            overflow-anchor: none; /* Stops browser from auto-scrolling */
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -643,7 +643,6 @@
             setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
         }
 
-        // INSTANT RENDER FOR GREETING
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
             botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
@@ -720,7 +719,7 @@
                     messages.appendChild(chipsRow);
                 }
             }
-        }, 300); // Reduced wait time for greeting to feel snappier
+        }, 300);
     }
 
     function loadChat() {
@@ -908,7 +907,6 @@
         let accumulatedText = "";
         let currentSources = [];
         let isFirstChunk = true;
-        let hasScrolled = false; 
         let streamComplete = false; 
 
         try {
@@ -945,16 +943,8 @@
                             isFirstChunk = false;
                         }
                         
+                        // ONLY ACCUMULATE THE TEXT, DO NOT RENDER TO SCREEN YET
                         accumulatedText += event.data;
-                        botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`;
-                        
-                        if (!hasScrolled) {
-                            hasScrolled = true;
-                            // Lock the scroll to exactly 60% of the screen height
-                            setTimeout(() => {
-                                container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
-                            }, 50);
-                        }
                     }
                 }
             }
@@ -964,11 +954,15 @@
             saveChat();
             conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
             
+            // RENDER THE WHOLE BLOCK OF TEXT AT ONCE
             if (accumulatedText.trim() === "") {
                 botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
             } else {
                 botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
             }
+            
+            // Lock the scroll back to the user's question after the whole text dumps
+            container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
             
             input.disabled = false;
             sendBtn.disabled = false;
