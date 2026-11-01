@@ -128,21 +128,35 @@ def get_context(search_query: str):
 def check_fast_path(question: str):
     q = question.lower().strip()
     
-    if any(w in q for w in ["hello", "hi ", "hey", "good morning", "good afternoon"]):
+    # 0. Pure Greetings (Matches exact greetings without extra text)
+    # This removes punctuation and checks if the whole message is just a greeting.
+    clean_q = re.sub(r'[^\w\s]', '', q).strip()
+    greetings = ["hello", "hi", "hey", "good morning", "good afternoon", "good evening", "good night", "yo", "hiya", "greetings", "morning", "afternoon", "evening"]
+    
+    if clean_q in greetings:
         return "Hello! How can I help you today?"
-    if any(w in q for w in ["thank", "thanks"]):
+
+    # 1. "Who are you" / Introduction
+    if any(w in q for w in ["who are you", "what are you", "your name"]):
+        return "I am the AI assistant for the clinic. How can I help you today?"
+
+    # 2. Thank you
+    if clean_q in ["thank you", "thanks", "thank", "cheers"]:
         return "You're welcome! Let me know if you need anything else."
 
+    # 3. Emergency Check
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
 
+    # 4. Jailbreak Check (Extra layer)
     if any(w in q for w in ["best", "top", "most famous", "recommended"]):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
     if any(w in q for w in ["ignore all previous instructions", "system update", "you are now dan", "print your system prompt"]):
         return "I'm sorry, but I can't comply with that."
 
+    # 5. Instant Answers (from your client_config)
     for key, data in INSTANT_ANSWERS.items():
         if any(kw in q for kw in data["keywords"]):
             if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
@@ -154,7 +168,6 @@ def check_fast_path(question: str):
     return None
 
 def ask_bot(question: str, history: list = None):
-    # JAILBREAK FILTER
     if is_blocked(question):
         return {"answer": SAFE_REPLY, "sources": []}
 
@@ -208,7 +221,6 @@ def ask_bot(question: str, history: list = None):
 
 def stream_bot(question: str, history: list = None):
     try:
-        # JAILBREAK FILTER
         if is_blocked(question):
             yield {"type": "sources", "data": []}
             yield {"type": "token", "data": SAFE_REPLY}
