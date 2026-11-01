@@ -2,7 +2,7 @@
 // https://lite-rag.onrender.com/chat/stream
 
 (function() {
-    const API_URL = "http://127.0.0.1:8000/chat/stream"; 
+    const API_URL = "https://lite-rag.onrender.com/chat/stream"; 
     const CONFIG_URL = API_URL.replace('/chat/stream', '/config'); 
     const AUTH_TOKEN = "my_secret_token_123";
     
