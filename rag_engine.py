@@ -15,7 +15,7 @@ DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 
-# --- RESPONSE CACHE ---
+# --- IN-MEMORY CACHE (Wipes on deployment, but saves API costs during runtime) ---
 _response_cache = {}
 
 # --- HYBRID SEARCH SETUP ---
