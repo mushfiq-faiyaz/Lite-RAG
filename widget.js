@@ -529,14 +529,10 @@
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         
         // AUTO-BOLD IMPORTANT INFO (Prices, Emails, Phone Numbers)
-        // 1. Prices (e.g., £1900, $460.00, €350)
         html = html.replace(/([£$€]\s?[\d,]+(?:\.\d{2})?)/g, '<strong>$1</strong>');
-        // 2. Emails
         html = html.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<strong>$1</strong>');
-        // 3. Phone Numbers (Updated to catch 020 7766 7150 and 07700 900123)
         html = html.replace(/\b(0\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4})\b/g, '<strong>$1</strong>');
 
-        // Markdown Links
         html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
 
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -654,11 +650,11 @@
             let i = 0;
             let currentText = "";
             
+            // FASTER TYPING, NO STUTTER
             const interval = setInterval(() => {
                 if (i < text.length) {
                     currentText += text[i];
                     botDiv.innerHTML = `<div class="lr-msg-text">${formatText(currentText)}</div>`;
-                    // NO AUTO SCROLL HERE.
                     i++;
                 } else {
                     clearInterval(interval);
@@ -706,7 +702,7 @@
                                     } else if (lowerAction.includes("emergency dentist")) {
                                         instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.";
                                     } else if (lowerAction.includes("opening hours")) {
-                                        instantResponse = "We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
+                                        instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
                                     }
                                 }
 
@@ -932,6 +928,7 @@
         let isTyping = false;
         let streamComplete = false; 
 
+        // OPTIMIZED TYPEWRITER
         function typeWriter() {
             if (textQueue.length === 0) {
                 isTyping = false;
@@ -963,8 +960,6 @@
             
             accumulatedText += chunk;
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
-            
-            // NO AUTO SCROLL HERE. User reads in peace.
             
             setTimeout(typeWriter, 15);
         }
