@@ -6,3 +6,4 @@ python-dotenv
 openai
 slowapi
 rank_bm25
+httpx

@@ -32,10 +32,10 @@ try:
     _all_docs = _all_results['documents']
     _all_metadatas = _all_results['metadatas']
     _all_ids = _all_results['ids']
-    
+
     _tokenized_corpus = [doc.lower().split(" ") for doc in _all_docs]
     _bm25 = BM25Okapi(_tokenized_corpus)
-    
+
     for doc in _all_docs:
         for word in doc.lower().split(" "):
             clean_word = re.sub(r'[^\w]', '', word)
@@ -43,39 +43,55 @@ try:
 except Exception as e:
     print(f"❌ Index error: {e}")
 
+
+def warm_up():
+    """
+    Load the Chroma ONNX embedding model, the HNSW index, and BM25 into
+    memory once at startup — so the first real user query doesn't pay for it.
+    """
+    try:
+        _collection.query(query_texts=["warmup"], n_results=1)
+        print("✅ RAG warm-up complete (embedder + index loaded)")
+    except Exception as e:
+        print(f"⚠️ RAG warm-up failed: {e}")
+
+
 def fix_typos(text):
     if not _vocab: return text
-    words = re.findall(r'\b\w+\b|[^\w\s]', text) 
+    words = re.findall(r'\b\w+\b|[^\w\s]', text)
     fixed_words = []
     for w in words:
         clean_w = re.sub(r'[^\w]', '', w.lower())
         if len(clean_w) > 4 and clean_w not in _vocab:
-            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.85) 
+            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.85)
             if matches: fixed_words.append(matches[0] + (w[-1] if not w[-1].isalnum() else ""))
             else: fixed_words.append(w)
         else: fixed_words.append(w)
     return " ".join(fixed_words)
 
+
 def normalize_hyphens(text):
     text = text.lower().replace("xray", "x-ray").replace("x ray", "x-ray")
     return text
+
 
 def clean_llm_output(text):
     if not text: return text
     text = re.sub(r'<[^>]+>', '', text)
     text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
     text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
-    
+
     lines = text.split('\n')
     unique_lines = set()
     clean_lines = []
     for line in lines:
         stripped = line.strip()
         if stripped:
-            if stripped in unique_lines: continue 
+            if stripped in unique_lines: continue
             unique_lines.add(stripped)
         clean_lines.append(line)
     return "\n".join(clean_lines)
+
 
 def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
     rrf_scores = {}
@@ -90,10 +106,11 @@ def reciprocal_rank_fusion(vector_docs, bm25_docs, k=60):
     sorted_results = sorted(rrf_scores.values(), key=lambda x: x["score"], reverse=True)
     return [item["data"] for item in sorted_results]
 
+
 def get_context(search_query: str):
     try:
         search_query = normalize_hyphens(search_query)
-        
+
         vector_results = _collection.query(query_texts=[search_query], n_results=10)
         vector_docs = [{"id": id, "chunk": vector_results["documents"][0][i], "meta": vector_results["metadatas"][0][i]} for i, id in enumerate(vector_results["ids"][0])]
 
@@ -114,7 +131,7 @@ def get_context(search_query: str):
         sources = []
         seen_urls = set()
 
-        for item in combined_list[:6]: 
+        for item in combined_list[:6]:
             context_text += f"\n---\n{item['chunk']}\n"
             source_url = item["meta"].get('source', '')
             if source_url not in seen_urls and len(sources) < 2:
@@ -125,9 +142,10 @@ def get_context(search_query: str):
     except Exception:
         return None, []
 
+
 def check_fast_path(question: str):
     q = question.lower().strip()
-    
+
     # 0. Generic Greetings
     if any(w in q for w in ["hello", "hi ", "hey", "good morning", "good afternoon"]):
         return "Hello! How can I help you today?"
@@ -143,7 +161,7 @@ def check_fast_path(question: str):
     # 2. SMART RANKING CHECK (Only triggers if "best" AND "dentist/doctor/staff" are used together)
     rank_words = ["best", "top", "most famous", "recommended"]
     staff_words = ["dentist", "doctor", "dr", "surgeon", "hygienist", "staff", "team", "orthodontist", "periodontist", "endodontist"]
-    
+
     if any(r in q for r in rank_words) and any(s in q for s in staff_words):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
 
@@ -161,6 +179,7 @@ def check_fast_path(question: str):
             return data["response"]
 
     return None
+
 
 def ask_bot(question: str, history: list = None):
     if is_blocked(question):
@@ -190,16 +209,16 @@ def ask_bot(question: str, history: list = None):
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
-    
+
     system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
     if is_broad_pricing:
         system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
 
     messages = [{"role": "system", "content": system_content}]
-    
+
     for msg in history[-2:]:
         messages.append({"role": msg["role"], "content": msg["content"]})
-        
+
     messages.append({"role": "user", "content": fixed_question})
 
     try:
@@ -209,10 +228,11 @@ def ask_bot(question: str, history: list = None):
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
-        
+
     final_result = {"answer": clean_llm_output(answer), "sources": sources}
     _response_cache[cache_key] = final_result
     return final_result
+
 
 def stream_bot(question: str, history: list = None):
     try:
@@ -256,16 +276,16 @@ def stream_bot(question: str, history: list = None):
 
         today_date = datetime.datetime.now().strftime("%B %d, %Y")
         is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
-        
+
         system_content = f"Today's date is {today_date}.\n{SYSTEM_PROMPT}\n\nContext:\n{context_text}"
         if is_broad_pricing:
             system_content += "\n\nCRITICAL: DO NOT dump the whole price list. List only 5 popular treatments. End with: 'Would you like the price for a specific treatment?' Use plain text dashes."
 
         messages = [{"role": "system", "content": system_content}]
-        
+
         for msg in history[-2:]:
             messages.append({"role": msg["role"], "content": msg["content"]})
-            
+
         messages.append({"role": "user", "content": fixed_question})
 
         full_response = ""
@@ -273,10 +293,10 @@ def stream_bot(question: str, history: list = None):
             for token in stream_llm(messages):
                 full_response += token
                 yield {"type": "token", "data": token}
-                
+
             if full_response and "don't have that information" not in full_response.lower():
                 _response_cache[cache_key] = {"answer": clean_llm_output(full_response), "sources": sources}
-                
+
         except Exception:
             yield {"type": "token", "data": FALLBACK_MSG}
 

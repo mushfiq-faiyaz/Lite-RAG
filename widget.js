@@ -410,7 +410,6 @@
 
     let isOpen = false;
     let isNearBottom = true;
-    let autoScrollLocked = false;
 
     if (IS_DEMO) demoWarning.style.display = "block";
 
@@ -426,17 +425,6 @@
             if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers; 
         })
         .catch(err => console.log("Using default config", err));
-
-    messages.addEventListener('scroll', () => {
-        const isAtBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 50;
-        if (!isAtBottom && !isOpen) {
-            autoScrollLocked = true;
-        }
-        if (isAtBottom) {
-            autoScrollLocked = false;
-        }
-        isNearBottom = isAtBottom;
-    });
 
     function checkLimits() {
         const today = new Date().toISOString().split('T')[0];
@@ -628,7 +616,6 @@
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
-        // RESTORED PREMIUM THINKING STATE
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
@@ -641,11 +628,10 @@
             messages.appendChild(botRow);
         }
         
-        if (isNearBottom && !autoScrollLocked) {
-            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
-        }
+        setTimeout(() => {
+            messages.scrollTop = messages.scrollHeight;
+        }, 20);
 
-        // INSTANT RENDER FOR GREETING
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
             botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
@@ -886,8 +872,9 @@
         input.disabled = true;
         sendBtn.disabled = true;
 
-        // Initial scroll to put the question at 60% down the screen
         const container = document.getElementById('lr-messages');
+        
+        // Position the user's question at ~60% down the screen so the bot answer has room below
         setTimeout(() => {
             container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
         }, 50);
@@ -911,9 +898,6 @@
         let accumulatedText = "";
         let currentSources = [];
         let isFirstChunk = true;
-        let hasScrolled = false; 
-        let streamComplete = false; 
-        let requestStartTime = Date.now(); // Track when the request started
 
         try {
             const res = await fetch(API_URL, {
@@ -928,7 +912,7 @@
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) { streamComplete = true; break; }
+                if (done) break;
                 
                 buffer += decoder.decode(value, { stream: true });
                 const parts = buffer.split("\n\n");
@@ -944,13 +928,15 @@
                         currentSources = event.data;
                     } else if (event.type === "token") {
                         if (isFirstChunk) {
-                            botDiv.innerHTML = ""; 
                             botDiv.classList.remove('lr-typing-bubble');
+                            botDiv.innerHTML = '<div class="lr-msg-text"><span class="lr-stream-text" style="white-space: pre-wrap;"></span></div>';
                             isFirstChunk = false;
                         }
-                        
                         accumulatedText += event.data;
-                        // DO NOT RENDER UNTIL DONE.
+                        const streamSpan = botDiv.querySelector('.lr-stream-text');
+                        if (streamSpan) streamSpan.textContent = accumulatedText;
+                        
+                        // Removed auto-scroll here. Screen stays locked while text flows.
                     }
                 }
             }
@@ -959,28 +945,16 @@
             chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
             saveChat();
             conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
-            
-            // PREMIUM FIX: If it's a cache hit (less than 600ms), wait for the animation to look good.
-            const timeElapsed = Date.now() - requestStartTime;
-            const delay = Math.max(0, 600 - timeElapsed); 
-            
-            setTimeout(() => {
-                if (accumulatedText.trim() === "") {
-                    botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
-                } else {
-                    botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
-                }
-                
-                if (!hasScrolled) {
-                    hasScrolled = true;
-                    // Lock the scroll to exactly 60% of the screen height
-                    container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60);
-                }
-                
-                input.disabled = false;
-                sendBtn.disabled = false;
-                checkLimits();
-            }, delay);
+
+            const finalText = accumulatedText.trim() === ""
+                ? "I don't have that information. Please contact the clinic."
+                : accumulatedText;
+
+            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources);
+
+            input.disabled = false;
+            sendBtn.disabled = false;
+            checkLimits();
 
         } catch (error) {
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
