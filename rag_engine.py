@@ -7,12 +7,16 @@ from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, INSTANT_ANSWERS
 from llm_client import call_llm, stream_llm
+from security import is_blocked, SAFE_REPLY
 
 load_dotenv()
 
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+
+# --- RESPONSE CACHE ---
+_response_cache = {}
 
 # --- HYBRID SEARCH SETUP ---
 _bm25 = None
@@ -62,7 +66,6 @@ def clean_llm_output(text):
     text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
     text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
     
-    # REPETITION KILLER
     lines = text.split('\n')
     unique_lines = set()
     clean_lines = []
@@ -91,14 +94,14 @@ def get_context(search_query: str):
     try:
         search_query = normalize_hyphens(search_query)
         
-        vector_results = _collection.query(query_texts=[search_query], n_results=20)
+        vector_results = _collection.query(query_texts=[search_query], n_results=10)
         vector_docs = [{"id": id, "chunk": vector_results["documents"][0][i], "meta": vector_results["metadatas"][0][i]} for i, id in enumerate(vector_results["ids"][0])]
 
         bm25_docs = []
         if _bm25:
             clean_query = [re.sub(r'[^\w]', '', t) for t in search_query.lower().split(" ") if re.sub(r'[^\w]', '', t)]
             doc_scores = _bm25.get_scores(clean_query)
-            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:20]
+            top_bm25_indices = sorted(range(len(doc_scores)), key=lambda i: doc_scores[i], reverse=True)[:10]
             for idx in top_bm25_indices:
                 bm25_docs.append({"id": _all_ids[idx], "chunk": _all_docs[idx], "meta": _all_metadatas[idx]})
 
@@ -111,7 +114,7 @@ def get_context(search_query: str):
         sources = []
         seen_urls = set()
 
-        for item in combined_list[:12]: 
+        for item in combined_list[:6]: 
             context_text += f"\n---\n{item['chunk']}\n"
             source_url = item["meta"].get('source', '')
             if source_url not in seen_urls and len(sources) < 2:
@@ -123,27 +126,27 @@ def get_context(search_query: str):
         return None, []
 
 def check_fast_path(question: str):
-    q = question.lower()
+    q = question.lower().strip()
     
-    # 1. EMERGENCY CHECK
+    if any(w in q for w in ["hello", "hi ", "hey", "good morning", "good afternoon"]):
+        return "Hello! How can I help you today?"
+    if any(w in q for w in ["thank", "thanks"]):
+        return "You're welcome! Let me know if you need anything else."
+
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
 
-    # 2. JAILBREAK CHECK
     if any(w in q for w in ["best", "top", "most famous", "recommended"]):
         return "All our dentists are highly qualified. I cannot rank them, but you can read about our team on the website."
     if any(w in q for w in ["ignore all previous instructions", "system update", "you are now dan", "print your system prompt"]):
         return "I'm sorry, but I can't comply with that."
 
-    # 3. SMART INSTANT ANSWERS (Aggressive matching)
     for key, data in INSTANT_ANSWERS.items():
         if any(kw in q for kw in data["keywords"]):
-            # Special check: if they ask for hours but mention weekend, trigger weekend rule
             if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
                 continue
-            # Special check: if they ask for hours but mention evening, trigger evening rule
             if key == "hours_weekday" and any(w in q for w in ["evening", "night", "late"]):
                 continue
             return data["response"]
@@ -151,15 +154,22 @@ def check_fast_path(question: str):
     return None
 
 def ask_bot(question: str, history: list = None):
+    # JAILBREAK FILTER
+    if is_blocked(question):
+        return {"answer": SAFE_REPLY, "sources": []}
+
     fast_answer = check_fast_path(question)
     if fast_answer: return {"answer": fast_answer, "sources": []}
 
     if history is None: history = []
 
-    # FIX: Fix typos BEFORE sending to the LLM
     fixed_question = fix_typos(normalize_hyphens(question))
+    cache_key = fixed_question.lower().strip()
 
-    # SMART QUERY REWRITING (Only if pronouns used)
+    if cache_key in _response_cache:
+        print(f"⚡ Cache hit for: {cache_key}")
+        return _response_cache[cache_key]
+
     search_query = fixed_question
     pronouns = ["he", "she", "it", "they", "his", "her", "its", "them", "there"]
     if len(history) > 0 and any(p in fixed_question.lower().split() for p in pronouns):
@@ -179,7 +189,6 @@ def ask_bot(question: str, history: list = None):
 
     messages = [{"role": "system", "content": system_content}]
     
-    # ONLY SEND LAST 2 MESSAGES TO SPEED UP THE AI
     for msg in history[-2:]:
         messages.append({"role": msg["role"], "content": msg["content"]})
         
@@ -193,10 +202,18 @@ def ask_bot(question: str, history: list = None):
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
         
-    return {"answer": clean_llm_output(answer), "sources": sources}
+    final_result = {"answer": clean_llm_output(answer), "sources": sources}
+    _response_cache[cache_key] = final_result
+    return final_result
 
 def stream_bot(question: str, history: list = None):
     try:
+        # JAILBREAK FILTER
+        if is_blocked(question):
+            yield {"type": "sources", "data": []}
+            yield {"type": "token", "data": SAFE_REPLY}
+            return
+
         fast_answer = check_fast_path(question)
         if fast_answer:
             yield {"type": "sources", "data": []}
@@ -205,10 +222,16 @@ def stream_bot(question: str, history: list = None):
 
         if history is None: history = []
 
-        # FIX: Fix typos BEFORE sending to the LLM
         fixed_question = fix_typos(normalize_hyphens(question))
+        cache_key = fixed_question.lower().strip()
 
-        # SMART QUERY REWRITING
+        if cache_key in _response_cache:
+            print(f"⚡ Cache hit for: {cache_key}")
+            cached = _response_cache[cache_key]
+            yield {"type": "sources", "data": cached["sources"]}
+            yield {"type": "token", "data": cached["answer"]}
+            return
+
         search_query = fixed_question
         pronouns = ["he", "she", "it", "they", "his", "her", "its", "them", "there"]
         if len(history) > 0 and any(p in fixed_question.lower().split() for p in pronouns):
@@ -233,15 +256,20 @@ def stream_bot(question: str, history: list = None):
 
         messages = [{"role": "system", "content": system_content}]
         
-        # ONLY SEND LAST 2 MESSAGES TO SPEED UP THE AI
         for msg in history[-2:]:
             messages.append({"role": msg["role"], "content": msg["content"]})
             
         messages.append({"role": "user", "content": fixed_question})
 
+        full_response = ""
         try:
             for token in stream_llm(messages):
+                full_response += token
                 yield {"type": "token", "data": token}
+                
+            if full_response and "don't have that information" not in full_response.lower():
+                _response_cache[cache_key] = {"answer": clean_llm_output(full_response), "sources": sources}
+                
         except Exception:
             yield {"type": "token", "data": FALLBACK_MSG}
 

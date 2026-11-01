@@ -2,7 +2,7 @@
 // https://lite-rag.onrender.com/chat/stream
 
 (function() {
-    const API_URL = "https://lite-rag.onrender.com/chat/stream"; 
+    const API_URL = "http://127.0.0.1:8000/chat/stream"; 
     const CONFIG_URL = API_URL.replace('/chat/stream', '/config'); 
     const AUTH_TOKEN = "my_secret_token_123";
     
@@ -139,7 +139,7 @@
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
         .lr-msg.lr-typing-bubble { 
-            padding: 12px 16px; 
+            padding: 10px 14px; 
             display: flex; 
             align-items: center; 
             justify-content: center; 
@@ -642,83 +642,96 @@
             setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
         }
 
-        // TYPING ANIMATION COMPLETELY REMOVED. INSTANT RENDER.
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
-            botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
+            botDiv.innerHTML = '';
             
-            if (showQuickActions && QUICK_ACTIONS.length > 0) {
-                const chipsRow = document.createElement('div');
-                chipsRow.className = 'lr-quick-actions';
-                chipsRow.id = 'lr-initial-chips';
-                
-                QUICK_ACTIONS.forEach((action, index) => {
-                    const chip = document.createElement('button');
-                    chip.className = 'lr-action-chip';
-                    
-                    if (index === 0) {
-                        chip.classList.add('lr-action-chip-primary');
-                    }
-                    
-                    const lowerAction = action.toLowerCase();
-                    const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
-                    
-                    chip.innerHTML = `${iconSvg} <span>${action}</span>`;
-                    
-                    chip.onclick = () => {
-                        const existingChips = document.getElementById('lr-initial-chips');
-                        if (existingChips) existingChips.remove();
-                        
-                        let instantResponse = null;
-                        
-                        if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
-                            for (const key in INSTANT_ANSWERS) {
-                                const data = INSTANT_ANSWERS[key];
-                                if (data.keywords.some(kw => lowerAction.includes(kw))) {
-                                    instantResponse = data.response;
-                                    break;
-                                }
-                            }
-                        } 
-                        
-                        if (!instantResponse) {
-                            if (lowerAction.includes("book appointment")) {
-                                instantResponse = `Here is the booking link: [Book online](https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02)`;
-                            } else if (lowerAction.includes("treatment pricing")) {
-                                instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
-                            } else if (lowerAction.includes("emergency dentist")) {
-                                instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.";
-                            } else if (lowerAction.includes("opening hours")) {
-                                instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
-                            }
-                        }
-
-                        if (instantResponse) {
-                            const t = getTime();
-                            renderMessage('user', action, t);
-                            chatLog.push({ role: 'user', content: action, time: t });
-                            
-                            const bt = getTime();
-                            renderMessage('bot', instantResponse, bt);
-                            chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
-                            saveChat();
-                            
-                            messages.scrollTop = messages.scrollHeight;
-                            incrementLimits();
-                        } else {
-                            input.value = action;
-                            sendMessage();
-                        }
-                    };
-                    chipsRow.appendChild(chip);
-                });
-                
-                if (spacer) {
-                    messages.insertBefore(chipsRow, spacer);
+            let i = 0;
+            let currentText = "";
+            
+            const interval = setInterval(() => {
+                if (i < text.length) {
+                    currentText += text[i];
+                    botDiv.innerHTML = `<div class="lr-msg-text">${formatText(currentText)}</div>`;
+                    i++;
                 } else {
-                    messages.appendChild(chipsRow);
+                    clearInterval(interval);
+                    botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
+                    
+                    if (showQuickActions && QUICK_ACTIONS.length > 0) {
+                        const chipsRow = document.createElement('div');
+                        chipsRow.className = 'lr-quick-actions';
+                        chipsRow.id = 'lr-initial-chips';
+                        
+                        QUICK_ACTIONS.forEach((action, index) => {
+                            const chip = document.createElement('button');
+                            chip.className = 'lr-action-chip';
+                            
+                            if (index === 0) {
+                                chip.classList.add('lr-action-chip-primary');
+                            }
+                            
+                            const lowerAction = action.toLowerCase();
+                            const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
+                            
+                            chip.innerHTML = `${iconSvg} <span>${action}</span>`;
+                            
+                            chip.onclick = () => {
+                                const existingChips = document.getElementById('lr-initial-chips');
+                                if (existingChips) existingChips.remove();
+                                
+                                let instantResponse = null;
+                                
+                                if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
+                                    for (const key in INSTANT_ANSWERS) {
+                                        const data = INSTANT_ANSWERS[key];
+                                        if (data.keywords.some(kw => lowerAction.includes(kw))) {
+                                            instantResponse = data.response;
+                                            break;
+                                        }
+                                    }
+                                } 
+                                
+                                if (!instantResponse) {
+                                    if (lowerAction.includes("book appointment")) {
+                                        instantResponse = `Here is the booking link: [Book online](https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02)`;
+                                    } else if (lowerAction.includes("treatment pricing")) {
+                                        instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
+                                    } else if (lowerAction.includes("emergency dentist")) {
+                                        instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.";
+                                    } else if (lowerAction.includes("opening hours")) {
+                                        instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
+                                    }
+                                }
+
+                                if (instantResponse) {
+                                    const t = getTime();
+                                    renderMessage('user', action, t);
+                                    chatLog.push({ role: 'user', content: action, time: t });
+                                    
+                                    const bt = getTime();
+                                    renderMessage('bot', instantResponse, bt);
+                                    chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
+                                    saveChat();
+                                    
+                                    messages.scrollTop = messages.scrollHeight;
+                                    incrementLimits();
+                                } else {
+                                    input.value = action;
+                                    sendMessage();
+                                }
+                            };
+                            chipsRow.appendChild(chip);
+                        });
+                        
+                        if (spacer) {
+                            messages.insertBefore(chipsRow, spacer);
+                        } else {
+                            messages.appendChild(chipsRow);
+                        }
+                    }
                 }
-            }
+            }, 15); 
         }, 500);
     }
 
@@ -909,7 +922,44 @@
         let accumulatedText = "";
         let currentSources = [];
         let isFirstChunk = true;
+        let textQueue = []; 
+        let isTyping = false;
         let streamComplete = false; 
+
+        function typeWriter() {
+            if (textQueue.length === 0) {
+                isTyping = false;
+                if (streamComplete) {
+                    const timeBot = getTime();
+                    chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
+                    saveChat();
+                    conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+                    
+                    if (accumulatedText.trim() === "") {
+                        botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
+                    } else {
+                        botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
+                    }
+                    
+                    checkLimits();
+                }
+                return;
+            }
+            isTyping = true;
+            
+            let chunkSize = Math.max(1, Math.floor(textQueue.length / 5));
+            if (textQueue.length > 50) chunkSize = Math.floor(textQueue.length / 2);
+            
+            let chunk = "";
+            for (let i = 0; i < chunkSize && textQueue.length > 0; i++) {
+                chunk += textQueue.shift();
+            }
+            
+            accumulatedText += chunk;
+            botDiv.innerHTML = `<div class="lr-msg-text">${formatText(accumulatedText)}</div>`; 
+            
+            setTimeout(typeWriter, 15);
+        }
 
         try {
             const res = await fetch(API_URL, {
@@ -944,28 +994,20 @@
                             botDiv.classList.remove('lr-typing-bubble');
                             isFirstChunk = false;
                         }
-                        // INSTANTLY ACCUMULATE, BUT DO NOT RENDER UNTIL DONE
-                        accumulatedText += event.data; 
+                        for (let i = 0; i < event.data.length; i++) textQueue.push(event.data[i]);
+                        if (!isTyping) typeWriter();
                     }
                 }
             }
 
-            // RENDER EVERYTHING AT ONCE WHEN STREAM IS DONE
-            const timeBot = getTime();
-            chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
-            saveChat();
-            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
-            
-            if (accumulatedText.trim() === "") {
-                botDiv.innerHTML = buildBubbleInner('bot', "I don't have that information. Please contact the clinic.", timeBot, []);
-            } else {
-                botDiv.innerHTML = buildBubbleInner('bot', accumulatedText, timeBot, currentSources);
-            }
-            
-            checkLimits();
-            
-            input.disabled = false;
-            sendBtn.disabled = false;
+            const waitForTyping = setInterval(() => {
+                if (streamComplete && !isTyping && textQueue.length === 0) {
+                    clearInterval(waitForTyping);
+                    input.disabled = false;
+                    sendBtn.disabled = false;
+                    checkLimits();
+                }
+            }, 50);
 
         } catch (error) {
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
