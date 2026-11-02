@@ -884,6 +884,7 @@
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
         
+        // RESTORED PREMIUM THINKING STATE
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         
         botRow.innerHTML = botAvatar;
@@ -898,51 +899,6 @@
         let currentSources = [];
         let isFirstChunk = true;
 
-        // --- SMOOTH RENDERING VARIABLES ---
-        let streamDone = false;
-        let isStreamingAnimationActive = false;
-        let targetStreamText = "";
-        let renderedStreamText = "";
-        let streamTextNode = null;
-
-        function animateStream() {
-            if (renderedStreamText.length < targetStreamText.length) {
-                const remaining = targetStreamText.length - renderedStreamText.length;
-                let charsToAdd = 1;
-                
-                // If we receive a large network burst, catch up quickly but smoothly
-                if (remaining > 50) charsToAdd = Math.ceil(remaining / 8);
-                else if (remaining > 20) charsToAdd = 3;
-                else if (remaining > 5) charsToAdd = 2;
-                
-                renderedStreamText = targetStreamText.substring(0, renderedStreamText.length + charsToAdd);
-                if (streamTextNode) streamTextNode.textContent = renderedStreamText;
-                
-                requestAnimationFrame(animateStream);
-            } else {
-                isStreamingAnimationActive = false;
-                if (streamDone) finishStreaming();
-            }
-        }
-
-        function finishStreaming() {
-            const timeBot = getTime();
-            chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
-            saveChat();
-            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
-
-            const finalText = accumulatedText.trim() === ""
-                ? "I don't have that information. Please contact the clinic."
-                : accumulatedText;
-
-            // Final format applies bolding, links, etc.
-            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources);
-
-            input.disabled = false;
-            sendBtn.disabled = false;
-            checkLimits();
-        }
-
         try {
             const res = await fetch(API_URL, {
                 method: 'POST',
@@ -956,7 +912,7 @@
 
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) { streamDone = true; break; }
+                if (done) break;
                 
                 buffer += decoder.decode(value, { stream: true });
                 const parts = buffer.split("\n\n");
@@ -973,30 +929,34 @@
                     } else if (event.type === "token") {
                         if (isFirstChunk) {
                             botDiv.classList.remove('lr-typing-bubble');
-                            // Added width locks to prevent the bubble from expanding/contracting
-                            botDiv.innerHTML = '<div class="lr-msg-text" style="width: 100%; max-width: 100%;"><span class="lr-stream-text" style="white-space: pre-wrap; display: block; word-break: break-word;"></span></div>';
-                            streamTextNode = botDiv.querySelector('.lr-stream-text');
+                            botDiv.innerHTML = '<div class="lr-msg-text"><span class="lr-stream-text" style="white-space: pre-wrap;"></span></div>';
                             isFirstChunk = false;
                         }
-                        
                         accumulatedText += event.data;
-                        targetStreamText = accumulatedText;
+                        const streamSpan = botDiv.querySelector('.lr-stream-text');
+                        if (streamSpan) streamSpan.textContent = accumulatedText;
                         
-                        if (!isStreamingAnimationActive) {
-                            isStreamingAnimationActive = true;
-                            requestAnimationFrame(animateStream);
-                        }
+                        // Removed auto-scroll here. Screen stays locked while text flows.
                     }
                 }
             }
-            
-            // Wait for the animation to catch up, or finish immediately if already caught up
-            if (!isStreamingAnimationActive) {
-                finishStreaming();
-            }
+
+            const timeBot = getTime();
+            chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
+            saveChat();
+            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+
+            const finalText = accumulatedText.trim() === ""
+                ? "I don't have that information. Please contact the clinic."
+                : accumulatedText;
+
+            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources);
+
+            input.disabled = false;
+            sendBtn.disabled = false;
+            checkLimits();
 
         } catch (error) {
-            isStreamingAnimationActive = false; // stop any active loops
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
             input.disabled = false;
             sendBtn.disabled = false;
