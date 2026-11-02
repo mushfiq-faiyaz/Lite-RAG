@@ -122,7 +122,16 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
             fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
             yield f"data: {json.dumps(fallback)}\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    # ADDED HEADERS HERE TO FIX THE PAUSES
+    return StreamingResponse(
+        event_generator(), 
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no" 
+        }
+    )
 
 
 if __name__ == "__main__":
