@@ -7,3 +7,4 @@ openai
 slowapi
 rank_bm25
 httpx
+psycopg2-binary

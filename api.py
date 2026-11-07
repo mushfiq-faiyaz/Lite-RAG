@@ -9,17 +9,40 @@ from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager
 from rag_engine import ask_bot, stream_bot, warm_up as warm_up_rag
 from llm_client import warm_up_clients
+from dashboard import router as dashboard_router
+from leads_db import init_db, insert_lead, cleanup_old_leads
+from email_alerts import send_lead_alert
+from datetime import datetime
 import os
+import re
 import json
 from dotenv import load_dotenv
 
 # Import config variables
-from client_config import CLIENT_NAME, QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS
+from client_config import (
+    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL,
+    QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
+    LEAD_FORM_TREATMENTS,
+)
 
 load_dotenv()
 AUTH_TOKEN = os.getenv("AUTH_TOKEN", "my_secret_token_123")
+LEAD_NOTIFY_EMAIL = os.getenv("LEAD_NOTIFY_EMAIL", CLINIC_EMAIL)
 
 limiter = Limiter(key_func=get_remote_address)
+
+# --- Contact validation ---
+PHONE_RE = re.compile(r"^[\d\s\-+()]{7,20}$")
+EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+
+
+def _validate_contact(contact, contact_type):
+    if contact_type == "email":
+        return bool(EMAIL_RE.match(contact.strip()))
+    if contact_type == "phone":
+        digits = re.sub(r"\D", "", contact)
+        return 7 <= len(digits) <= 15 and bool(PHONE_RE.match(contact.strip()))
+    return False
 
 
 @asynccontextmanager
@@ -27,6 +50,11 @@ async def lifespan(app):
     # Runs once, before the server accepts traffic.
     warm_up_rag()          # loads embedding model + vector index + BM25
     warm_up_clients()      # builds OpenAI clients for every provider
+    try:
+        init_db()
+        cleanup_old_leads(90)
+    except Exception as e:
+        print(f"⚠️ DB startup failed: {e}")
     yield
 
 
@@ -40,6 +68,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(dashboard_router)
 
 
 @app.get("/")
@@ -58,13 +88,22 @@ def get_config():
         "client_name": CLIENT_NAME,
         "quick_actions": QUICK_ACTIONS,
         "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! How can I help you today?",
-        "instant_answers": INSTANT_ANSWERS  # Send this to frontend
+        "instant_answers": INSTANT_ANSWERS,
+        "lead_form_treatments": LEAD_FORM_TREATMENTS,
     }
 
 
 class ChatRequest(BaseModel):
     message: str
     history: Optional[List[Dict[str, Any]]] = None
+
+
+class LeadRequest(BaseModel):
+    first_name: str
+    contact: str
+    contact_type: str  # 'phone' | 'email'
+    treatment: Optional[str] = None
+    consent: bool
 
 
 @app.get("/health")
@@ -122,16 +161,74 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
             fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
             yield f"data: {json.dumps(fallback)}\n\n"
 
-    # ADDED HEADERS HERE TO FIX THE PAUSES
     return StreamingResponse(
-        event_generator(), 
+        event_generator(),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
-            "X-Accel-Buffering": "no" 
-        }
+            "X-Accel-Buffering": "no",
+        },
     )
+
+
+@app.post("/lead")
+@limiter.limit("3/5 minutes")
+def capture_lead(request: Request, req: LeadRequest, x_auth_token: str = Header(None)):
+    if x_auth_token != AUTH_TOKEN:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    # --- Validation ---
+    if not req.consent:
+        raise HTTPException(status_code=400, detail="Consent is required")
+    if req.contact_type not in ("phone", "email"):
+        raise HTTPException(status_code=400, detail="Invalid contact type")
+    if not req.first_name.strip():
+        raise HTTPException(status_code=400, detail="First name is required")
+    if not _validate_contact(req.contact, req.contact_type):
+        raise HTTPException(status_code=400, detail="Invalid contact format")
+
+    lead_data = {
+        "first_name": req.first_name.strip()[:100],
+        "contact": req.contact.strip()[:200],
+        "contact_type": req.contact_type,
+        "treatment": (req.treatment or "").strip()[:100] or None,
+    }
+
+    # 1. Email first (PRIMARY — must attempt even if DB is down)
+    email_ok = send_lead_alert(
+        LEAD_NOTIFY_EMAIL,
+        {**lead_data, "created_at": datetime.now().strftime("%Y-%m-%d %H:%M")},
+    )
+
+    # 2. Database save (SECONDARY — best-effort)
+    db_row = None
+    try:
+        db_row = insert_lead(
+            CLINIC_ID,
+            lead_data["first_name"],
+            lead_data["contact"],
+            lead_data["contact_type"],
+            lead_data["treatment"],
+        )
+    except Exception as e:
+        print(f"❌ DB save failed: {e}")
+
+    # 3. Cleanup old leads (best-effort)
+    try:
+        cleanup_old_leads(90)
+    except Exception:
+        pass
+
+    # Only fail if BOTH email and DB failed
+    if not email_ok and not db_row:
+        raise HTTPException(status_code=500, detail="Could not save lead. Please call the clinic directly.")
+
+    return {
+        "success": True,
+        "email_sent": email_ok,
+        "saved_to_db": db_row is not None,
+    }
 
 
 if __name__ == "__main__":

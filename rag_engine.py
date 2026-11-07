@@ -15,6 +15,35 @@ DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 
+# --- META DETECTION (lead form triggers, emergency bypass) ---
+EMERGENCY_KEYWORDS = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow",
+                      "trouble swallowing", "can't breathe", "knocked out", "broken tooth",
+                      "fell out", "trauma", "abscess"]
+EMERGENCY_EXCLUDE = ["last year", "past", "previously", "used to",
+                     "no bleeding", "not bleeding", "no swelling", "not swelling", "no pain"]
+
+BOOKING_PHRASES = [
+    "book appointment", "book an appointment", "make an appointment", "make appointment",
+    "want to book", "want an appointment", "need an appointment", "schedule an appointment",
+    "schedule appointment", "see a dentist", "booking link", "book online", "book now",
+    "how to book", "can i book", "can i make an appointment", "booking", "appointment",
+    "schedule", "availability",
+]
+
+
+def detect_meta(question: str) -> dict:
+    q = question.lower().strip()
+    is_emergency = (
+        any(w in q for w in EMERGENCY_KEYWORDS)
+        and not any(w in q for w in EMERGENCY_EXCLUDE)
+    )
+    is_booking = any(p in q for p in BOOKING_PHRASES)
+    return {
+        "emergency": is_emergency,
+        "booking_intent": is_booking and not is_emergency,
+    }
+
+
 # --- IN-MEMORY CACHE (Wipes on deployment, but saves API costs during runtime) ---
 _response_cache = {}
 
@@ -182,11 +211,14 @@ def check_fast_path(question: str):
 
 
 def ask_bot(question: str, history: list = None):
+    meta = detect_meta(question)
+
     if is_blocked(question):
-        return {"answer": SAFE_REPLY, "sources": []}
+        return {"answer": SAFE_REPLY, "sources": [], "meta": meta}
 
     fast_answer = check_fast_path(question)
-    if fast_answer: return {"answer": fast_answer, "sources": []}
+    if fast_answer:
+        return {"answer": fast_answer, "sources": [], "meta": meta}
 
     if history is None: history = []
 
@@ -195,7 +227,8 @@ def ask_bot(question: str, history: list = None):
 
     if cache_key in _response_cache:
         print(f"⚡ Cache hit for: {cache_key}")
-        return _response_cache[cache_key]
+        cached = _response_cache[cache_key]
+        return {**cached, "meta": meta}
 
     search_query = fixed_question
     pronouns = ["he", "she", "it", "they", "his", "her", "its", "them", "there"]
@@ -205,7 +238,8 @@ def ask_bot(question: str, history: list = None):
             search_query = f"{last_user_msg[-1]['content']} {fixed_question}"
 
     context_text, sources = get_context(search_query)
-    if not context_text: return {"answer": FALLBACK_MSG, "sources": []}
+    if not context_text:
+        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
@@ -224,18 +258,22 @@ def ask_bot(question: str, history: list = None):
     try:
         answer = call_llm(messages)
     except Exception:
-        return {"answer": FALLBACK_MSG, "sources": []}
+        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
-        return {"answer": FALLBACK_MSG, "sources": []}
+        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
 
     final_result = {"answer": clean_llm_output(answer), "sources": sources}
     _response_cache[cache_key] = final_result
-    return final_result
+    return {**final_result, "meta": meta}
 
 
 def stream_bot(question: str, history: list = None):
     try:
+        # Emit meta event FIRST so widget knows about emergency / booking intent
+        meta = detect_meta(question)
+        yield {"type": "meta", "data": meta}
+
         if is_blocked(question):
             yield {"type": "sources", "data": []}
             yield {"type": "token", "data": SAFE_REPLY}

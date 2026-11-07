@@ -2,12 +2,24 @@
 # CLIENT CONFIGURATION
 # ==========================================
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# ------------------------------------------
+# CLINIC IDENTITY (multi-tenant key)
+# ------------------------------------------
+CLINIC_ID = "pall_mall_dental"
 CLIENT_NAME = "Pall Mall Dental"
 CLINIC_PHONE = "020 7766 7150"
 CLINIC_EMAIL = "info@pallmalldental.co.uk"
 CLINIC_ADDRESS = "15 Pall Mall, London SW1Y 5LU"
 BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
 
+# ------------------------------------------
+# WIDGET QUICK ACTIONS
+# ------------------------------------------
 QUICK_ACTIONS = [
     "Book Appointment",
     "Treatment Pricing",
@@ -17,7 +29,33 @@ QUICK_ACTIONS = [
 
 MAX_HISTORY_MESSAGES = 8
 
-# --- INSTANT FAST-PATH ANSWERS ---
+# ------------------------------------------
+# LEAD CAPTURE FORM
+# ------------------------------------------
+LEAD_FORM_TREATMENTS = [
+    "General Check-up",
+    "Invisalign / Clear Aligners",
+    "Dental Implants",
+    "Teeth Whitening",
+    "Hygiene Appointment",
+    "Composite Bonding",
+    "Porcelain Veneers",
+    "Root Canal Treatment",
+    "Tooth Extraction",
+    "Facial Aesthetics",
+    "Emergency Appointment",
+    "Other",
+]
+
+# ------------------------------------------
+# DASHBOARD AUTH (secrets from .env)
+# ------------------------------------------
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
+
+# ------------------------------------------
+# INSTANT FAST-PATH ANSWERS
+# ------------------------------------------
 INSTANT_ANSWERS = {
     "location": {
         "keywords": ["where", "located", "address", "postcode", "situated", "find you"],
