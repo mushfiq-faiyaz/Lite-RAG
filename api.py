@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Header, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
@@ -26,7 +26,6 @@ from client_config import (
 )
 
 load_dotenv()
-AUTH_TOKEN = os.getenv("AUTH_TOKEN", "my_secret_token_123")
 LEAD_NOTIFY_EMAIL = os.getenv("LEAD_NOTIFY_EMAIL", CLINIC_EMAIL)
 
 limiter = Limiter(key_func=get_remote_address)
@@ -62,11 +61,18 @@ app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+_raw = os.getenv("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS = (
+    [o.strip() for o in _raw.split(",") if o.strip()]
+    if _raw.strip()
+    else ["http://localhost:8000", "http://127.0.0.1:8000"]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Dashboard-Token"],
 )
 
 app.include_router(dashboard_router)
@@ -113,8 +119,7 @@ def health():
 
 @app.post("/chat")
 @limiter.limit("10/minute")
-def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
-    if x_auth_token != AUTH_TOKEN: raise HTTPException(status_code=401, detail="Unauthorized")
+def chat(request: Request, req: ChatRequest):
     try:
         result = ask_bot(req.message, req.history)
         answer = result.get("answer", "")
@@ -129,13 +134,12 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
         result["answer"] = answer
         return result
     except Exception as e:
-        return {"answer": "Sorry, an error occurred.", "sources": [], "error": str(e)}
+        return {"answer": "Sorry, an error occurred.", "sources": []}
 
 
 @app.post("/chat/stream")
 @limiter.limit("10/minute")
-def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
-    if x_auth_token != AUTH_TOKEN: raise HTTPException(status_code=401, detail="Unauthorized")
+def chat_stream(request: Request, req: ChatRequest):
 
     def event_generator():
         has_sent_text = False
@@ -174,9 +178,7 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
 
 @app.post("/lead")
 @limiter.limit("3/5 minutes")
-def capture_lead(request: Request, req: LeadRequest, x_auth_token: str = Header(None)):
-    if x_auth_token != AUTH_TOKEN:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+def capture_lead(request: Request, req: LeadRequest):
 
     # --- Validation ---
     if not req.consent:

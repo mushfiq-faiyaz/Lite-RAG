@@ -5,7 +5,8 @@ Uses HMAC-signed tokens — no JWT libs, no cookies, survives Render restarts.
 import hmac
 import hashlib
 import time
-from fastapi import APIRouter, Header, HTTPException
+from collections import defaultdict
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -15,6 +16,22 @@ from leads_db import get_leads, update_lead_status, delete_lead
 router = APIRouter()
 
 TOKEN_TTL = 8 * 60 * 60  # 8 hours
+
+# --- Login brute-force protection ---
+_login_attempts: dict[str, list[float]] = defaultdict(list)
+_MAX_LOGIN_ATTEMPTS = 5
+_LOGIN_WINDOW = 900  # 15 minutes
+
+
+def _check_login_rate(ip: str) -> bool:
+    now = time.time()
+    _login_attempts[ip] = [t for t in _login_attempts[ip] if now - t < _LOGIN_WINDOW]
+    return len(_login_attempts[ip]) < _MAX_LOGIN_ATTEMPTS
+
+
+_WEAK_PASSWORDS = {"", "password", "admin", "your_chosen_dashboard_password", "changeme"}
+if ADMIN_PASSWORD.lower() in _WEAK_PASSWORDS:
+    print("⚠️  WARNING: ADMIN_PASSWORD is weak or a placeholder. Change it in .env immediately!")
 
 
 def _make_token():
@@ -59,9 +76,14 @@ class StatusUpdate(BaseModel):
 
 
 @router.post("/dashboard/login")
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    if not _check_login_rate(ip):
+        raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")
+    _login_attempts[ip].append(time.time())
     if not ADMIN_PASSWORD or not req.password or req.password != ADMIN_PASSWORD:
         raise HTTPException(status_code=401, detail="Invalid password")
+    _login_attempts[ip].clear()
     return {"token": _make_token(), "client_name": CLIENT_NAME}
 
 

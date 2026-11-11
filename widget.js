@@ -12,7 +12,7 @@
     const API_URL = BASE_URL + "/chat/stream";
     const CONFIG_URL = BASE_URL + "/config";
     const LEAD_API_URL = BASE_URL + "/lead";
-    const AUTH_TOKEN = "my_secret_token_123";  // must match .env AUTH_TOKEN
+
 
     let CLIENT_NAME = "Pall Mall Dental";
     let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
@@ -657,7 +657,7 @@
         try {
             const res = await fetch(LEAD_API_URL, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Auth-Token': AUTH_TOKEN },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ first_name: name, contact, contact_type: contactType, treatment: treatment || null, consent })
             });
             if (!res.ok) {
@@ -832,7 +832,7 @@
         try {
             const res = await fetch(API_URL, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Auth-Token': AUTH_TOKEN },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: text, history: conversationHistory })
             });
             const reader = res.body.getReader();

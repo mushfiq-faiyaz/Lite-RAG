@@ -3,6 +3,7 @@ Resend HTTP API email sender (works on Render — uses port 443, not SMTP).
 Returns True/False. Never raises.
 """
 import os
+from html import escape
 import httpx
 from dotenv import load_dotenv
 
@@ -23,11 +24,11 @@ def send_lead_alert(clinic_email, lead_data):
         print("❌ RESEND_API_KEY not set")
         return False
 
-    name = lead_data.get("first_name", "Unknown")
-    treatment = lead_data.get("treatment") or "Not specified"
-    contact = lead_data.get("contact", "")
-    contact_type = lead_data.get("contact_type", "")
-    created = lead_data.get("created_at", "")
+    name = escape(lead_data.get("first_name", "Unknown"))
+    treatment = escape(lead_data.get("treatment") or "Not specified")
+    contact = escape(lead_data.get("contact", ""))
+    contact_type = escape(lead_data.get("contact_type", ""))
+    created = escape(lead_data.get("created_at", ""))
 
     subject = f"🦷 New Lead: {name} — {treatment}"
 

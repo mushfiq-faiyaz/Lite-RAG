@@ -3,6 +3,7 @@ import datetime
 import chromadb
 import re
 import difflib
+from collections import OrderedDict
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, INSTANT_ANSWERS
@@ -45,7 +46,8 @@ def detect_meta(question: str) -> dict:
 
 
 # --- IN-MEMORY CACHE (Wipes on deployment, but saves API costs during runtime) ---
-_response_cache = {}
+_response_cache = OrderedDict()
+_MAX_CACHE = 200
 
 # --- HYBRID SEARCH SETUP ---
 _bm25 = None
@@ -227,6 +229,7 @@ def ask_bot(question: str, history: list = None):
 
     if cache_key in _response_cache:
         print(f"⚡ Cache hit for: {cache_key}")
+        _response_cache.move_to_end(cache_key)
         cached = _response_cache[cache_key]
         return {**cached, "meta": meta}
 
@@ -265,6 +268,8 @@ def ask_bot(question: str, history: list = None):
 
     final_result = {"answer": clean_llm_output(answer), "sources": sources}
     _response_cache[cache_key] = final_result
+    if len(_response_cache) > _MAX_CACHE:
+        _response_cache.popitem(last=False)
     return {**final_result, "meta": meta}
 
 
@@ -292,6 +297,7 @@ def stream_bot(question: str, history: list = None):
 
         if cache_key in _response_cache:
             print(f"⚡ Cache hit for: {cache_key}")
+            _response_cache.move_to_end(cache_key)
             cached = _response_cache[cache_key]
             yield {"type": "sources", "data": cached["sources"]}
             yield {"type": "token", "data": cached["answer"]}
@@ -334,6 +340,8 @@ def stream_bot(question: str, history: list = None):
 
             if full_response and "don't have that information" not in full_response.lower():
                 _response_cache[cache_key] = {"answer": clean_llm_output(full_response), "sources": sources}
+                if len(_response_cache) > _MAX_CACHE:
+                    _response_cache.popitem(last=False)
 
         except Exception:
             yield {"type": "token", "data": FALLBACK_MSG}
