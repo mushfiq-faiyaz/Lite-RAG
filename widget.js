@@ -59,29 +59,77 @@
             position: fixed; bottom: 20px; right: 20px; width: 50px; height: 50px;
             background: ${PRIMARY_COLOR}; border-radius: 50%; border: 2px solid ${ACCENT_COLOR}; cursor: pointer;
             box-shadow: 0 8px 24px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;
-            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; z-index: 999999;
-            color: ${ACCENT_COLOR};
+            transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+            z-index: 999999; color: ${ACCENT_COLOR};
         }
         #lr-chat-btn:active { transform: scale(0.92); opacity: 0.8; }
         #lr-chat-btn:hover { transform: scale(1.06) translateY(-2px); }
         #lr-chat-btn svg { transition: transform 0.3s ease; }
         #lr-chat-btn.lr-active svg { transform: rotate(90deg); }
+        /* Hide the floating button while the chat is open (single close button = header ✕) */
+        #lr-chat-btn.lr-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.85) translateY(6px);
+        }
+
+        /* Soft dark backdrop — mobile only */
+        #lr-backdrop {
+            position: fixed; inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            -webkit-backdrop-filter: blur(2px);
+            backdrop-filter: blur(2px);
+            z-index: 999998;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+        }
+        #lr-backdrop.lr-visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transition: opacity 0.25s ease, visibility 0s;
+        }
+        @media (min-width: 481px) {
+            #lr-backdrop { display: none !important; }
+        }
 
         #lr-chat-window {
             position: fixed; bottom: 80px; right: 24px; width: 380px; height: 600px;
             max-height: calc(100vh - 110px); background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(24px); border-radius: 18px;
+            -webkit-backdrop-filter: blur(24px);
+            backdrop-filter: blur(24px);
+            border-radius: 18px;
             box-shadow: 0 24px 48px -12px rgba(0,0,0,0.25);
-            display: none; flex-direction: column; overflow: hidden; z-index: 999999;
+            display: flex; flex-direction: column; overflow: hidden; z-index: 999999;
+            /* Closed state — subtle rise + fade on desktop */
+            opacity: 0;
+            transform: translateY(30px);
+            visibility: hidden;
+            pointer-events: none;
+            will-change: transform, opacity;
+            transition:
+                opacity 0.22s ease,
+                transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+                visibility 0s linear 0.28s;
         }
-
-        #lr-chat-window.lr-open { display: flex; animation: lr-popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
-        @keyframes lr-popIn { 0% { opacity: 0; transform: scale(0.92) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+        #lr-chat-window.lr-open {
+            opacity: 1;
+            transform: translateY(0);
+            visibility: visible;
+            pointer-events: auto;
+            transition:
+                opacity 0.22s ease,
+                transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+                visibility 0s;
+        }
 
         #lr-header {
             background: ${PRIMARY_COLOR}; color: ${ACCENT_COLOR}; padding: 14px 16px; font-weight: 600;
             display: flex; justify-content: space-between; align-items: center; font-size: 15px;
             border-bottom: 2px solid ${ACCENT_COLOR};
+            flex-shrink: 0;
         }
 
         .lr-header-actions { display: flex; gap: 12px; align-items: center; }
@@ -95,6 +143,9 @@
             scrollbar-width: thin;
             scrollbar-color: rgba(0,0,0,0.12) transparent;
             overflow-anchor: none;
+            /* Never let chat scroll chain to the page behind it */
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
         #lr-messages::-webkit-scrollbar-track { background: transparent; }
@@ -191,12 +242,14 @@
             display: none;
             padding: 18px 16px 16px;
             background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
             border-top: 1px solid rgba(192, 160, 96, 0.25);
             box-shadow: 0 -6px 24px rgba(0,0,0,0.08);
             max-height: 80vh;
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
         }
         #lr-lead-form.lr-visible { display: block; animation: lr-slideUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
         @keyframes lr-slideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
@@ -248,7 +301,7 @@
         .lr-terms-link { font-size: 11px; color: #86868b; text-align: center; display: block; }
         .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
 
-        #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; border-top: 1px solid #eee; }
+        #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; border-top: 1px solid #eee; flex-shrink: 0; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
         .lr-btn-enquiry { background: #f0f0f0; color: #1d1d1f; border: 1px solid #ddd; }
         .lr-btn-enquiry:active { transform: scale(0.96); background: #e0e0e0; }
@@ -257,7 +310,7 @@
         .lr-btn-book:active { transform: scale(0.96); }
         .lr-btn-book:hover { filter: brightness(0.9); }
 
-        #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; }
+        #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
             flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px;
             outline: none; font-size: 14px; transition: all 0.2s; background: #f9f9f9;
@@ -274,14 +327,16 @@
         #lr-send:active { transform: scale(0.9); opacity: 0.8; }
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
-        #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; }
+        #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; flex-shrink: 0; }
         .lr-warning-text { color: #d97706; font-weight: 600; }
 
         #lr-confirm-modal {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.4); backdrop-filter: blur(4px);
+            background: rgba(0,0,0,0.4);
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
             display: none; align-items: center; justify-content: center;
-            z-index: 50; border-radius: 18px;
+            z-index: 50; border-radius: inherit;
         }
         .lr-modal-content { background: white; padding: 24px; border-radius: 16px; width: 85%; max-width: 320px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); animation: lr-msgIn 0.2s ease-out; }
         .lr-modal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
@@ -293,15 +348,59 @@
         .lr-btn-confirm { background: #ef4444; color: white; }
         .lr-btn-confirm:active { background: #dc2626; transform: scale(0.96); }
 
+        /* ---------- MOBILE BOTTOM SHEET ---------- */
         @media (max-width: 480px) {
-            #lr-chat-window { width: calc(100vw - 24px); right: 12px; bottom: 75px; height: calc(100dvh - 100px); max-height: none; border-radius: 16px; }
+            #lr-chat-window {
+                top: auto;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100vw;
+                height: 92vh;
+                height: 92dvh;
+                max-height: none;
+                border-radius: 20px 20px 0 0;
+                /* Full slide-up from bottom of the screen (overrides the subtle desktop rise) */
+                opacity: 1;
+                transform: translateY(100%);
+                transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.3s;
+            }
+            #lr-chat-window.lr-open {
+                transform: translateY(0);
+                transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+            }
             #lr-chat-btn { width: 46px; height: 46px; bottom: 16px; right: 16px; }
             .lr-msg { max-width: 88%; }
             #lr-input { font-size: 16px; }
             .lr-lead-input { font-size: 16px; }
-            #lr-confirm-modal { border-radius: 16px; }
+            #lr-confirm-modal { border-radius: 20px 20px 0 0; }
             .lr-quick-actions { padding-left: 0; align-items: flex-start; }
             .lr-action-chip { padding: 6px 10px; font-size: 12px; }
+        }
+
+        /* ---------- REDUCED MOTION ---------- */
+        @media (prefers-reduced-motion: reduce) {
+            #lr-chat-window,
+            #lr-chat-window.lr-open {
+                opacity: 0 !important;
+                transform: none !important;
+                transition: opacity 0.2s ease, visibility 0s linear 0.2s !important;
+            }
+            #lr-chat-window.lr-open {
+                opacity: 1 !important;
+                transition: opacity 0.2s ease, visibility 0s !important;
+            }
+            #lr-chat-btn.lr-hidden {
+                transform: none !important;
+            }
+            #lr-backdrop,
+            #lr-backdrop.lr-visible {
+                transition: opacity 0.2s ease, visibility 0s linear 0.2s !important;
+            }
+            #lr-backdrop.lr-visible {
+                transition: opacity 0.2s ease, visibility 0s !important;
+            }
+            .lr-msg, .lr-lead-form, .lr-quick-actions { animation: none !important; }
         }
     `;
     document.head.appendChild(style);
@@ -310,6 +409,7 @@
     container.id = "lr-widget-container";
     container.innerHTML = `
         <button id="lr-chat-btn" aria-label="Open Chat">${iconChat}</button>
+        <div id="lr-backdrop"></div>
         <div id="lr-chat-window">
             <div id="lr-header">
                 <span id="lr-client-name-display">${CLIENT_NAME}</span>
@@ -374,6 +474,7 @@
 
     const btn = document.getElementById('lr-chat-btn');
     const win = document.getElementById('lr-chat-window');
+    const backdrop = document.getElementById('lr-backdrop');
     const closeBtn = document.getElementById('lr-close');
     const resetBtn = document.getElementById('lr-reset');
     const input = document.getElementById('lr-input');
@@ -398,6 +499,7 @@
     const leadCloseBtn = document.getElementById('lr-lead-close');
 
     let isOpen = false;
+    let _maxVvHeight = 0;
     if (IS_DEMO) demoWarning.style.display = "block";
 
     fetch(CONFIG_URL)
@@ -445,27 +547,126 @@
         checkLimits();
     }
 
+    // ---------- MOBILE DETECTION & BODY SCROLL LOCK ----------
+    function isMobileView() {
+        return window.innerWidth <= 480;
+    }
+
+    function lockBodyScroll() {
+        if (!isMobileView()) return;
+        if (document.body.style.position === 'fixed') return;
+        const scrollY = window.scrollY || window.pageYOffset || 0;
+        document.body.dataset.lrScrollY = String(scrollY);
+        document.body.style.position = 'fixed';
+        document.body.style.top = `-${scrollY}px`;
+        document.body.style.left = '0';
+        document.body.style.right = '0';
+        document.body.style.width = '100%';
+    }
+
+    function unlockBodyScroll() {
+        if (!isMobileView()) return;
+        const hasLock = document.body.dataset.lrScrollY !== undefined;
+        const scrollY = parseInt(document.body.dataset.lrScrollY || '0', 10);
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.left = '';
+        document.body.style.right = '';
+        document.body.style.width = '';
+        delete document.body.dataset.lrScrollY;
+        if (hasLock) window.scrollTo(0, scrollY);
+    }
+
+    // ---------- KEYBOARD-AWARE SIZING (mobile) ----------
+    function adjustChatForViewport() {
+        if (!isOpen) return;
+        if (!isMobileView()) return;
+        const vv = window.visualViewport;
+        if (!vv) return;
+
+        // Track the tallest viewport seen in this session to detect keyboard reliably
+        if (!_maxVvHeight) _maxVvHeight = vv.height;
+        _maxVvHeight = Math.max(_maxVvHeight, vv.height);
+        const isKeyboardOpen = (_maxVvHeight - vv.height) > 150;
+
+        if (isKeyboardOpen) {
+            const topGap = 12;
+            win.style.top = (vv.offsetTop + topGap) + 'px';
+            win.style.bottom = 'auto';
+            win.style.height = (vv.height - topGap) + 'px';
+            win.style.maxHeight = 'none';
+            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
+        } else {
+            resetChatViewport();
+        }
+    }
+
+    function resetChatViewport() {
+        win.style.top = '';
+        win.style.bottom = '';
+        win.style.height = '';
+        win.style.maxHeight = '';
+    }
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', adjustChatForViewport);
+        window.visualViewport.addEventListener('scroll', adjustChatForViewport);
+    }
+
+    // ---------- OPEN / CLOSE ----------
     function openChat() {
+        if (isOpen) return;
         isOpen = true;
         win.classList.add('lr-open');
-        btn.innerHTML = iconClose;
-        btn.classList.add('lr-active');
+        btn.classList.add('lr-hidden');
+
+        if (isMobileView()) {
+            lockBodyScroll();
+            backdrop.classList.add('lr-visible');
+        }
+
         const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
         const saved = sessionStorage.getItem("ranfie_chat_log");
-        if (isAgreed && !saved && !isTypingGreeting) { isTypingGreeting = true; simulateBotTyping(WELCOME_MESSAGE, true); }
+        if (isAgreed && !saved && !isTypingGreeting) {
+            isTypingGreeting = true;
+            simulateBotTyping(WELCOME_MESSAGE, true);
+        }
+
+        // Bring the latest message into view once the open animation settles
+        setTimeout(() => {
+            messages.scrollTop = messages.scrollHeight;
+            if (isMobileView()) adjustChatForViewport();
+        }, 320);
     }
 
     function closeChat() {
+        if (!isOpen) return;
         isOpen = false;
         win.classList.remove('lr-open');
-        btn.innerHTML = iconChat;
-        btn.classList.remove('lr-active');
+        btn.classList.remove('lr-hidden');
+
+        if (isMobileView()) {
+            backdrop.classList.remove('lr-visible');
+            unlockBodyScroll();
+        }
+
+        resetChatViewport();
+
         if (document.activeElement === input) input.blur();
     }
 
     btn.onclick = (e) => { e.stopPropagation(); if (isOpen) { closeChat(); } else { openChat(); } };
     closeBtn.onclick = closeChat;
-    document.addEventListener('click', (e) => { if (isOpen && !win.contains(e.target) && !btn.contains(e.target)) closeChat(); });
+    // Clicking anywhere outside the window closes it (on desktop this is the "click-outside" behaviour;
+    // on mobile this is the "tap the dark backdrop" behaviour — same handler, no duplication).
+    document.addEventListener('click', (e) => {
+        if (isOpen && !win.contains(e.target) && !btn.contains(e.target) && !backdrop.contains(e.target)) {
+            // backdrop click is handled here too since it's outside the window
+            closeChat();
+        } else if (isOpen && backdrop.contains(e.target)) {
+            closeChat();
+        }
+    });
     win.addEventListener('click', (e) => e.stopPropagation());
 
     function resizeInput() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px'; }
@@ -607,6 +808,8 @@
                 });
                 if (spacer) messages.insertBefore(chipsRow, spacer); else messages.appendChild(chipsRow);
             }
+            // Ensure the freshly rendered message is in view
+            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 30);
         }, 300);
     }
 
