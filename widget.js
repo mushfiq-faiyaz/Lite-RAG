@@ -14,7 +14,7 @@
     const LEAD_API_URL = BASE_URL + "/lead";
 
 
-    let CLIENT_NAME = "Pall Mall Dental";
+    let CLIENT_NAME = "Bright Smile Dental";
     let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
     let INSTANT_ANSWERS = {};
@@ -25,7 +25,7 @@
     const IS_DEMO = true;
 
     const TERMS_URL = "https://your-terms-link.com";
-    const BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02";
+    const BOOKING_URL = "https://booking.brightsmile.co.uk";
 
     const MAX_SESSION_LIMIT = 12;
     const MAX_DAILY_LIMIT = 8;
@@ -41,7 +41,7 @@
     const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
     const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
     const iconXSmall = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:18px; height:18px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-    const botAvatar = `<div style="width:24px; height:24px; background:${ACCENT_COLOR}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; flex-shrink:0;">P</div>`;
+    const botAvatar = `<div style="width:24px; height:24px; background:${ACCENT_COLOR}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; flex-shrink:0;">B</div>`;
 
     const style = document.createElement('style');
     style.innerHTML = `
@@ -786,7 +786,7 @@
                         if (!instantResponse) {
                             if (lowerAction.includes("book appointment")) instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
                             else if (lowerAction.includes("treatment pricing")) instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
-                            else if (lowerAction.includes("emergency dentist")) instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 020 7766 7150.";
+                            else if (lowerAction.includes("emergency dentist")) instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678.";
                             else if (lowerAction.includes("opening hours")) instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
                         }
                         if (instantResponse) {

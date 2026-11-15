@@ -10,12 +10,12 @@ load_dotenv()
 # ------------------------------------------
 # CLINIC IDENTITY (multi-tenant key)
 # ------------------------------------------
-CLINIC_ID = "pall_mall_dental"
-CLIENT_NAME = "Pall Mall Dental"
-CLINIC_PHONE = "020 7766 7150"
-CLINIC_EMAIL = "info@pallmalldental.co.uk"
-CLINIC_ADDRESS = "15 Pall Mall, London SW1Y 5LU"
-BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
+CLINIC_ID = "bright_smile_dental"
+CLIENT_NAME = "Bright Smile Dental"
+CLINIC_PHONE = "0161 234 5678"
+CLINIC_EMAIL = "hello@brightsmile.co.uk"
+CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
+BOOKING_URL = "https://booking.brightsmile.co.uk"
 
 # ------------------------------------------
 # WIDGET QUICK ACTIONS
