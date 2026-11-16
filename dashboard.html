@@ -261,6 +261,22 @@
         }
         .lead-field-value a:hover { text-decoration: underline; }
 
+        .lead-notes {
+            grid-column: 1 / -1;
+            background: #fafaf7;
+            border: 1px solid #f0ede0;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .lead-notes .lead-field-label { color: #a08a4a; }
+        .lead-notes .lead-field-value {
+            white-space: pre-wrap;
+            font-weight: 400;
+            color: #333;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
         .lead-actions {
             display: flex;
             justify-content: flex-end;
@@ -492,6 +508,12 @@
             const contactHref = lead.contact_type === "email"
                 ? `mailto:${escapeHtml(lead.contact)}`
                 : `tel:${escapeHtml(lead.contact.replace(/\s/g, ""))}`;
+            const notesHtml = lead.notes
+                ? `<div class="lead-field lead-notes">
+                       <div class="lead-field-label">Notes</div>
+                       <div class="lead-field-value">${escapeHtml(lead.notes)}</div>
+                   </div>`
+                : "";
             return `
                 <div class="lead-card status-${escapeHtml(lead.status)}">
                     <div class="lead-header">
@@ -514,6 +536,7 @@
                             <div class="lead-field-label">Treatment</div>
                             <div class="lead-field-value">${escapeHtml(lead.treatment || "—")}</div>
                         </div>
+                        ${notesHtml}
                     </div>
                     <div class="lead-actions">
                         <button class="btn-delete" data-id="${lead.id}">Delete</button>

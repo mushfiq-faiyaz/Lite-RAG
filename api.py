@@ -109,6 +109,7 @@ class LeadRequest(BaseModel):
     contact: str
     contact_type: str  # 'phone' | 'email'
     treatment: Optional[str] = None
+    notes: Optional[str] = None
     consent: bool
 
 
@@ -195,6 +196,7 @@ def capture_lead(request: Request, req: LeadRequest):
         "contact": req.contact.strip()[:200],
         "contact_type": req.contact_type,
         "treatment": (req.treatment or "").strip()[:100] or None,
+        "notes": (req.notes or "").strip()[:500] or None,
     }
 
     # 1. Email first (PRIMARY — must attempt even if DB is down)
@@ -212,6 +214,7 @@ def capture_lead(request: Request, req: LeadRequest):
             lead_data["contact"],
             lead_data["contact_type"],
             lead_data["treatment"],
+            lead_data["notes"],
         )
     except Exception as e:
         print(f"❌ DB save failed: {e}")

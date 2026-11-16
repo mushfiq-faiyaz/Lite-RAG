@@ -270,6 +270,21 @@
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
             background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer;
         }
+        
+        /* FIXED: Textarea styling to hide ugly scrollbar and auto-grow cleanly */
+        textarea.lr-lead-input {
+            resize: none;
+            min-height: 60px;
+            max-height: 140px;
+            line-height: 1.4;
+            font-family: inherit;
+            overflow-y: hidden; /* Hide until max height is reached */
+            scrollbar-width: none; /* Firefox */
+        }
+        textarea.lr-lead-input::-webkit-scrollbar {
+            display: none; /* Chrome/Safari/Edge */
+        }
+
         .lr-lead-gdpr {
             display: flex; gap: 8px; align-items: flex-start; font-size: 11px;
             color: #555; margin: 4px 0 12px; line-height: 1.4; cursor: pointer;
@@ -430,6 +445,7 @@
                 <select id="lr-lead-treatment" class="lr-lead-input">
                     <option value="">Treatment (optional)</option>
                 </select>
+                <textarea id="lr-lead-notes" class="lr-lead-input" placeholder="Anything else? (optional)" rows="2" maxlength="500"></textarea>
                 <label class="lr-lead-gdpr">
                     <input type="checkbox" id="lr-lead-consent" />
                     <span>I agree to be contacted about my enquiry. See <a href="${TERMS_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</span>
@@ -493,6 +509,7 @@
     const leadNameEl = document.getElementById('lr-lead-name');
     const leadContactEl = document.getElementById('lr-lead-contact');
     const leadTreatmentEl = document.getElementById('lr-lead-treatment');
+    const leadNotesEl = document.getElementById('lr-lead-notes');
     const leadConsentEl = document.getElementById('lr-lead-consent');
     const leadErrorEl = document.getElementById('lr-lead-error');
     const leadSubmitBtn = document.getElementById('lr-lead-submit');
@@ -525,6 +542,18 @@
             leadTreatmentEl.appendChild(opt);
         });
     }
+
+    // Auto-resize function for the lead notes textarea (like the chat input)
+    leadNotesEl.addEventListener('input', function() {
+        this.style.height = '60px'; // Reset to base height
+        this.style.height = Math.min(this.scrollHeight, 140) + 'px'; // Grow up to 140px
+        // If it hits max height, allow scrolling (though scrollbar is hidden, it'll scroll smoothly)
+        if (this.scrollHeight > 140) {
+            this.style.overflowY = 'auto';
+        } else {
+            this.style.overflowY = 'hidden';
+        }
+    });
 
     function checkLimits() {
         const today = new Date().toISOString().split('T')[0];
@@ -847,6 +876,7 @@
         const name = leadNameEl.value.trim();
         const contact = leadContactEl.value.trim();
         const treatment = leadTreatmentEl.value;
+        const notes = leadNotesEl.value.trim();
         const consent = leadConsentEl.checked;
         leadErrorEl.textContent = "";
         if (!name) { leadErrorEl.textContent = "Please enter your first name."; return; }
@@ -861,7 +891,7 @@
             const res = await fetch(LEAD_API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ first_name: name, contact, contact_type: contactType, treatment: treatment || null, consent })
+                body: JSON.stringify({ first_name: name, contact, contact_type: contactType, treatment: treatment || null, notes: notes || null, consent })
             });
             if (!res.ok) {
                 if (res.status === 429) leadErrorEl.textContent = "Too many submissions. Please try again in a few minutes.";
@@ -882,6 +912,8 @@
             leadNameEl.value = "";
             leadContactEl.value = "";
             leadTreatmentEl.value = "";
+            leadNotesEl.value = "";
+            leadNotesEl.style.height = '60px'; // Reset textarea height
             leadConsentEl.checked = false;
         } catch (e) {
             leadErrorEl.textContent = "Connection error. Please call us directly.";

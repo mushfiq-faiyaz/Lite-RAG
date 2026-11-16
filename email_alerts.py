@@ -29,8 +29,17 @@ def send_lead_alert(clinic_email, lead_data):
     contact = escape(lead_data.get("contact", ""))
     contact_type = escape(lead_data.get("contact_type", ""))
     created = escape(lead_data.get("created_at", ""))
+    notes_raw = (lead_data.get("notes") or "").strip()
+    notes = escape(notes_raw).replace("\n", "<br>") if notes_raw else ""
 
     subject = f"🦷 New Lead: {name} — {treatment}"
+
+    notes_row = f"""
+          <tr>
+            <td style="padding:10px 0;color:#888;vertical-align:top;"><strong>Notes</strong></td>
+            <td style="padding:10px 0;color:#111;">{notes}</td>
+          </tr>
+    """ if notes else ""
 
     html = f"""
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:0;background:#f4f4f4;">
@@ -51,7 +60,7 @@ def send_lead_alert(clinic_email, lead_data):
           <tr>
             <td style="padding:10px 0;color:#888;vertical-align:top;"><strong>Treatment</strong></td>
             <td style="padding:10px 0;color:#111;">{treatment}</td>
-          </tr>
+          </tr>{notes_row}
           <tr>
             <td style="padding:10px 0;color:#888;vertical-align:top;"><strong>Received</strong></td>
             <td style="padding:10px 0;color:#111;">{created}</td>
