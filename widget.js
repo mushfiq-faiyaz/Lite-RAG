@@ -42,6 +42,7 @@
     const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
     const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
     const iconXSmall = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:18px; height:18px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
+    const iconTinyClose = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:11px; height:11px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
     const botAvatar = `<div style="width:24px; height:24px; background:${ACCENT_COLOR}; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:12px; font-weight:bold; flex-shrink:0;">B</div>`;
 
     const style = document.createElement('style');
@@ -72,6 +73,52 @@
             opacity: 0;
             pointer-events: none;
             transform: scale(0.85) translateY(6px);
+        }
+
+        /* ---------- TEASER SPEECH BUBBLE ---------- */
+        #lr-teaser-bubble {
+            position: fixed; bottom: 25px; right: 82px;
+            background: #ffffff; color: #1A1A1A;
+            border: 1.5px solid ${ACCENT_COLOR}; border-radius: 14px;
+            padding: 8px 10px 8px 14px; display: flex; align-items: center; gap: 8px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.12); cursor: pointer;
+            z-index: 999997; font-size: 13px; font-weight: 500; line-height: 1.3;
+            white-space: nowrap; user-select: none;
+            opacity: 0; transform: translateX(8px) scale(0.96);
+            visibility: hidden; pointer-events: none;
+            transition: opacity 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s;
+        }
+        #lr-teaser-bubble.lr-bubble-visible {
+            opacity: 1; transform: translateX(0) scale(1);
+            visibility: visible; pointer-events: auto;
+            transition: opacity 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+        }
+        #lr-teaser-bubble:hover {
+            box-shadow: 0 6px 22px rgba(192, 160, 96, 0.25);
+            border-color: ${ACCENT_COLOR};
+        }
+        #lr-teaser-bubble::after {
+            content: ""; position: absolute; top: 50%; right: -6px;
+            transform: translateY(-50%) rotate(45deg); width: 9px; height: 9px;
+            background: inherit; border-top: 1.5px solid ${ACCENT_COLOR}; border-right: 1.5px solid ${ACCENT_COLOR};
+            pointer-events: none;
+        }
+        .lr-bubble-text { color: inherit; font-size: 13px; font-weight: 500; letter-spacing: -0.1px; }
+        .lr-bubble-close {
+            background: none; border: none; color: #888; cursor: pointer; padding: 3px;
+            display: flex; align-items: center; justify-content: center; border-radius: 50%;
+            line-height: 1; transition: color 0.15s, background 0.15s; flex-shrink: 0; margin-left: 2px;
+        }
+        .lr-bubble-close:hover { color: #1A1A1A; background: rgba(0,0,0,0.08); }
+        .lr-bubble-close:active { transform: scale(0.9); }
+
+        @media (prefers-color-scheme: dark) {
+            #lr-teaser-bubble {
+                background: #1A1A1A; color: #f3f4f6;
+                box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+            }
+            .lr-bubble-close { color: #aaa; }
+            .lr-bubble-close:hover { color: #ffffff; background: rgba(255,255,255,0.12); }
         }
 
         /* Soft dark backdrop — mobile only */
@@ -450,6 +497,13 @@
             #lr-confirm-modal { border-radius: 20px 20px 0 0; }
             .lr-quick-actions { padding-left: 0; align-items: flex-start; gap: 8px; margin-top: 8px; }
             .lr-action-chip { padding: 6px 12px; font-size: 12px; }
+            #lr-teaser-bubble {
+                bottom: 20px; right: 70px;
+                padding: 6px 8px 6px 12px; font-size: 12px; border-radius: 12px;
+                max-width: calc(100vw - 84px); gap: 6px;
+            }
+            .lr-bubble-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+            #lr-teaser-bubble::after { width: 8px; height: 8px; right: -5px; }
         }
 
         /* ---------- REDUCED MOTION ---------- */
@@ -467,6 +521,10 @@
             #lr-chat-btn.lr-hidden {
                 transform: none !important;
             }
+            #lr-teaser-bubble {
+                transform: none !important;
+                transition: opacity 0.2s ease, visibility 0.2s !important;
+            }
             #lr-backdrop,
             #lr-backdrop.lr-visible {
                 transition: opacity 0.2s ease, visibility 0s linear 0.2s !important;
@@ -482,6 +540,10 @@
     const container = document.createElement('div');
     container.id = "lr-widget-container";
     container.innerHTML = `
+        <div id="lr-teaser-bubble" role="button" aria-label="Open Chat">
+            <span class="lr-bubble-text">Have a question? Ask me</span>
+            <button id="lr-bubble-close" class="lr-bubble-close" aria-label="Dismiss">${iconTinyClose}</button>
+        </div>
         <button id="lr-chat-btn" aria-label="Open Chat">${iconChat}</button>
         <div id="lr-backdrop"></div>
         <div id="lr-chat-window">
@@ -548,6 +610,8 @@
     document.body.appendChild(container);
 
     const btn = document.getElementById('lr-chat-btn');
+    const bubbleEl = document.getElementById('lr-teaser-bubble');
+    const bubbleCloseBtn = document.getElementById('lr-bubble-close');
     const win = document.getElementById('lr-chat-window');
     const backdrop = document.getElementById('lr-backdrop');
     const closeBtn = document.getElementById('lr-close');
@@ -734,9 +798,47 @@
         window.visualViewport.addEventListener('scroll', adjustChatForViewport);
     }
 
+    const BUBBLE_SHOWN_KEY = "lr_bubble_shown";
+    let bubbleShowTimer = null;
+    let bubbleHideTimer = null;
+
+    function dismissBubble() {
+        if (!bubbleEl) return;
+        bubbleEl.classList.remove('lr-bubble-visible');
+        if (bubbleHideTimer) {
+            clearTimeout(bubbleHideTimer);
+            bubbleHideTimer = null;
+        }
+    }
+
+    function initTeaserBubble() {
+        if (!bubbleEl) return;
+        // Only shows once per visit
+        if (sessionStorage.getItem(BUBBLE_SHOWN_KEY) === "true") return;
+
+        bubbleShowTimer = setTimeout(() => {
+            // Never shows while the chat is open
+            if (isOpen) return;
+
+            sessionStorage.setItem(BUBBLE_SHOWN_KEY, "true");
+            bubbleEl.classList.add('lr-bubble-visible');
+
+            // Fades away on its own after about 8 seconds
+            bubbleHideTimer = setTimeout(() => {
+                dismissBubble();
+            }, 8000);
+        }, 4000);
+    }
+
     // ---------- OPEN / CLOSE ----------
     function openChat() {
         if (isOpen) return;
+        if (bubbleShowTimer) {
+            clearTimeout(bubbleShowTimer);
+            bubbleShowTimer = null;
+        }
+        dismissBubble();
+        sessionStorage.setItem(BUBBLE_SHOWN_KEY, "true");
         isOpen = true;
         win.classList.add('lr-open');
         btn.classList.add('lr-hidden');
@@ -777,6 +879,19 @@
     }
 
     btn.onclick = (e) => { e.stopPropagation(); if (isOpen) { closeChat(); } else { openChat(); } };
+    if (bubbleEl) {
+        bubbleEl.onclick = (e) => {
+            e.stopPropagation();
+            dismissBubble();
+            openChat();
+        };
+    }
+    if (bubbleCloseBtn) {
+        bubbleCloseBtn.onclick = (e) => {
+            e.stopPropagation();
+            dismissBubble();
+        };
+    }
     closeBtn.onclick = closeChat;
     // Clicking anywhere outside the window closes it (on desktop this is the "click-outside" behaviour;
     // on mobile this is the "tap the dark backdrop" behaviour — same handler, no duplication).
@@ -1131,6 +1246,7 @@
     };
 
     loadChat();
+    initTeaserBubble();
 
     resetBtn.onclick = () => { confirmModal.style.display = 'flex'; };
     confirmCancel.onclick = () => { confirmModal.style.display = 'none'; };
