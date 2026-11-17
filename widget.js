@@ -197,7 +197,6 @@
             background: #f9f9f9;
             /* Stable scrollbar gutter: reserves space so scrollbar appearing never pushes content sideways */
             scrollbar-gutter: stable;
-            scroll-behavior: smooth;
             overscroll-behavior: contain;
             -webkit-overflow-scrolling: touch;
         }
@@ -292,17 +291,11 @@
 
         .lr-quick-actions {
             display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding-left: 32px; box-sizing: border-box; width: 100%;
-            transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
-        .lr-quick-actions.lr-fade-out {
-            opacity: 0;
-            transform: translateY(-4px);
-            pointer-events: none;
         }
         .lr-action-chip {
             background: white; border: 1.5px solid ${ACCENT_COLOR}; color: ${PRIMARY_COLOR};
             padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 500;
-            cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
             box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 8px; width: fit-content;
         }
         .lr-action-chip:active {
@@ -716,19 +709,29 @@
         });
     }
 
-    function scrollExchangeIntoView(anchorRow, smooth = true) {
+    function scrollMessageIntoView(msgRow) {
+        if (!msgRow) return;
         requestAnimationFrame(() => {
-            if (!anchorRow) {
-                scrollToBottom(smooth);
-                return;
+            const containerTop = messages.scrollTop;
+            const containerBottom = containerTop + messages.clientHeight;
+            const msgTop = msgRow.offsetTop;
+            const msgBottom = msgTop + msgRow.offsetHeight;
+
+            // Only scroll if the message extends below the visible viewport.
+            // Scrolls down just enough so the message is nestled comfortably at the bottom,
+            // matching the exact position shown in Photo 2, without scrolling away previous messages.
+            if (msgBottom > containerBottom) {
+                messages.scrollTo({
+                    top: msgBottom - messages.clientHeight + 16,
+                    behavior: 'smooth'
+                });
+            } else if (msgTop < containerTop) {
+                messages.scrollTo({
+                    top: Math.max(0, msgTop - 12),
+                    behavior: 'smooth'
+                });
             }
-            const targetScroll = Math.max(0, anchorRow.offsetTop - 14);
-            const maxScroll = Math.max(0, messages.scrollHeight - messages.clientHeight);
-            const finalScroll = Math.min(targetScroll, maxScroll);
-            messages.scrollTo({
-                top: finalScroll,
-                behavior: smooth ? 'smooth' : 'auto'
-            });
+            // If message is already fully in view (e.g. initial questions), no scrolling needed!
         });
     }
 
@@ -1001,7 +1004,6 @@
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
-        scrollToBottom(true);
 
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
@@ -1017,12 +1019,8 @@
                     const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
                     chip.innerHTML = `${iconSvg} <span>${action}</span>`;
                     chip.onclick = () => {
-                        chip.classList.add('lr-chip-selected');
                         const existingChips = document.getElementById('lr-initial-chips');
-                        if (existingChips) {
-                            existingChips.classList.add('lr-fade-out');
-                            setTimeout(() => { if (existingChips && existingChips.parentNode) existingChips.remove(); }, 180);
-                        }
+                        if (existingChips) existingChips.remove();
                         let instantResponse = null;
                         if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
                             for (const key in INSTANT_ANSWERS) {
@@ -1050,7 +1048,7 @@
                             const botRow = renderMessage('bot', instantResponse, bt);
                             chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
                             saveChat();
-                            scrollExchangeIntoView(userRow, true);
+                            scrollMessageIntoView(userRow);
                             incrementLimits();
                         } else {
                             input.value = action;
@@ -1061,8 +1059,6 @@
                 });
                 messages.appendChild(chipsRow);
             }
-            // Ensure the freshly rendered message is in view smoothly
-            scrollToBottom(true);
         }, 300);
     }
 
@@ -1104,10 +1100,7 @@
                 const action = "Book Appointment";
                 const instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
                 const existingChips = document.getElementById('lr-initial-chips');
-                if (existingChips) {
-                    existingChips.classList.add('lr-fade-out');
-                    setTimeout(() => { if (existingChips.parentNode) existingChips.remove(); }, 180);
-                }
+                if (existingChips) existingChips.remove();
                 const t = getTime();
                 const userRow = renderMessage('user', action, t);
                 chatLog.push({ role: 'user', content: action, time: t });
@@ -1115,7 +1108,7 @@
                 const botRow = renderMessage('bot', instantResponse, bt);
                 chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
                 saveChat();
-                scrollExchangeIntoView(userRow, true);
+                scrollMessageIntoView(userRow);
                 incrementLimits();
             } else {
                 showLeadForm("Book your visit");
@@ -1273,10 +1266,7 @@
         incrementLimits();
         const timeNow = getTime();
         const existingChips = document.getElementById('lr-initial-chips');
-        if (existingChips) {
-            existingChips.classList.add('lr-fade-out');
-            setTimeout(() => { if (existingChips.parentNode) existingChips.remove(); }, 180);
-        }
+        if (existingChips) existingChips.remove();
 
         const userRow = renderMessage('user', text, timeNow);
         chatLog.push({ role: 'user', content: text, time: timeNow });
@@ -1284,7 +1274,7 @@
         input.value = ""; input.style.height = '40px';
         input.disabled = true; sendBtn.disabled = true;
 
-        scrollExchangeIntoView(userRow, true);
+        scrollMessageIntoView(userRow);
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
@@ -1313,10 +1303,6 @@
                 if (textQueue.length > 0) {
                     const chars = textQueue.splice(0, 2).join('');
                     if (targetNode) targetNode.textContent += chars;
-                    const distanceFromBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight;
-                    if (distanceFromBottom < 100) {
-                        messages.scrollTop = messages.scrollHeight;
-                    }
                 } else {
                     clearInterval(interval);
                     isTypingAnimationActive = false;
@@ -1378,11 +1364,6 @@
                 if (!hasBookingLink && !containsBookingLink) {
                     showLeadForm("Book your visit");
                 }
-            }
-
-            const distanceFromBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight;
-            if (distanceFromBottom < 120) {
-                scrollToBottom(true);
             }
         }
 
