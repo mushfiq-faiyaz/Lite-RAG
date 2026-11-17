@@ -140,20 +140,40 @@
 
         #lr-messages {
             position: relative;
-            flex: 1; padding: 16px; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 12px; background: #f9f9f9;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(0,0,0,0.12) transparent;
-            overflow-anchor: none;
-            /* Never let chat scroll chain to the page behind it */
+            flex: 1;
+            padding: 16px 14px 16px 16px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #f9f9f9;
+            /* Stable scrollbar gutter: reserves space so scrollbar appearing never pushes content sideways */
+            scrollbar-gutter: stable;
+            scroll-behavior: smooth;
             overscroll-behavior: contain;
             -webkit-overflow-scrolling: touch;
         }
-        #lr-messages::-webkit-scrollbar { width: 4px; }
-        #lr-messages::-webkit-scrollbar-track { background: transparent; }
-        #lr-messages::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.12); border-radius: 10px; }
-        #lr-messages::-webkit-scrollbar-button { display: none; }
 
-        .lr-spacer { flex-grow: 1; min-height: 20px; pointer-events: none; }
+        /* Custom luxury scrollbar for WebKit / Chromium (Chrome, Edge, Safari, Opera) */
+        #lr-messages::-webkit-scrollbar { width: 5px; }
+        #lr-messages::-webkit-scrollbar-track { background: transparent; }
+        #lr-messages::-webkit-scrollbar-thumb {
+            background-color: rgba(0, 0, 0, 0.16);
+            border-radius: 999px;
+            transition: background-color 0.2s ease;
+        }
+        #lr-messages::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.32); }
+        #lr-messages::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; }
+        #lr-messages::-webkit-scrollbar-corner { background: transparent; }
+
+        /* Firefox fallback: modern thin scrollbar without arrows */
+        @supports not selector(::-webkit-scrollbar) {
+            #lr-messages {
+                scrollbar-width: thin;
+                scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+            }
+        }
 
         .lr-msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
         .lr-msg-row.user { justify-content: flex-end; }
@@ -223,12 +243,28 @@
         .lr-sources-list a:last-child, .lr-sources-list span:last-child { margin-bottom: 0; }
         .lr-sources-list a:hover { color: #333; text-decoration: underline; }
 
-        .lr-quick-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding-left: 32px; box-sizing: border-box; width: 100%; }
+        .lr-quick-actions {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding-left: 32px; box-sizing: border-box; width: 100%;
+            transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .lr-quick-actions.lr-fade-out {
+            opacity: 0;
+            transform: translateY(-4px);
+            pointer-events: none;
+        }
         .lr-action-chip {
             background: white; border: 1.5px solid ${ACCENT_COLOR}; color: ${PRIMARY_COLOR};
             padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 500;
             cursor: pointer; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 0 2px 4px rgba(0,0,0,0.02); display: flex; align-items: center; gap: 8px; width: fit-content;
+        }
+        .lr-action-chip:active {
+            transform: scale(0.97);
+        }
+        .lr-action-chip.lr-chip-selected {
+            background: ${ACCENT_COLOR};
+            color: white;
+            border-color: ${ACCENT_COLOR};
         }
         .lr-action-chip svg { width: 14px; height: 14px; stroke-width: 2.5; stroke: currentColor; flex-shrink: 0; }
         .lr-action-chip:hover {
@@ -605,6 +641,33 @@
         checkLimits();
     }
 
+    // ---------- SCROLL HELPERS ----------
+    function scrollToBottom(smooth = true) {
+        requestAnimationFrame(() => {
+            if (smooth) {
+                messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
+            } else {
+                messages.scrollTop = messages.scrollHeight;
+            }
+        });
+    }
+
+    function scrollExchangeIntoView(anchorRow, smooth = true) {
+        requestAnimationFrame(() => {
+            if (!anchorRow) {
+                scrollToBottom(smooth);
+                return;
+            }
+            const targetScroll = Math.max(0, anchorRow.offsetTop - 14);
+            const maxScroll = Math.max(0, messages.scrollHeight - messages.clientHeight);
+            const finalScroll = Math.min(targetScroll, maxScroll);
+            messages.scrollTo({
+                top: finalScroll,
+                behavior: smooth ? 'smooth' : 'auto'
+            });
+        });
+    }
+
     // ---------- MOBILE DETECTION & BODY SCROLL LOCK ----------
     function isMobileView() {
         return window.innerWidth <= 480;
@@ -653,7 +716,7 @@
             win.style.bottom = 'auto';
             win.style.height = (vv.height - topGap) + 'px';
             win.style.maxHeight = 'none';
-            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
+            setTimeout(() => { scrollToBottom(false); }, 20);
         } else {
             resetChatViewport();
         }
@@ -692,7 +755,7 @@
 
         // Bring the latest message into view once the open animation settles
         setTimeout(() => {
-            messages.scrollTop = messages.scrollHeight;
+            scrollToBottom(false);
             if (isMobileView()) adjustChatForViewport();
         }, 320);
     }
@@ -782,16 +845,14 @@
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
             row.innerHTML = `<div class="lr-system-msg">${text}</div>`;
-            const spacer = document.querySelector('.lr-spacer');
-            if (spacer) messages.insertBefore(row, spacer); else messages.appendChild(row);
+            messages.appendChild(row);
             return row;
         }
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
         const avatar = role === 'user' ? '' : botAvatar;
         row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources, hasCallbackOffer)}</div>`;
-        const spacer = document.querySelector('.lr-spacer');
-        if (spacer) messages.insertBefore(row, spacer); else messages.appendChild(row);
+        messages.appendChild(row);
 
         if (hasCallbackOffer) {
             const cbBtn = row.querySelector('.lr-callback-offer-btn');
@@ -824,9 +885,8 @@
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
-        const spacer = document.querySelector('.lr-spacer');
-        if (spacer) messages.insertBefore(botRow, spacer); else messages.appendChild(botRow);
-        setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 20);
+        messages.appendChild(botRow);
+        scrollToBottom(true);
 
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
@@ -842,8 +902,12 @@
                     const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
                     chip.innerHTML = `${iconSvg} <span>${action}</span>`;
                     chip.onclick = () => {
+                        chip.classList.add('lr-chip-selected');
                         const existingChips = document.getElementById('lr-initial-chips');
-                        if (existingChips) existingChips.remove();
+                        if (existingChips) {
+                            existingChips.classList.add('lr-fade-out');
+                            setTimeout(() => { if (existingChips && existingChips.parentNode) existingChips.remove(); }, 180);
+                        }
                         let instantResponse = null;
                         if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
                             for (const key in INSTANT_ANSWERS) {
@@ -865,13 +929,13 @@
                         }
                         if (instantResponse) {
                             const t = getTime();
-                            renderMessage('user', action, t);
+                            const userRow = renderMessage('user', action, t);
                             chatLog.push({ role: 'user', content: action, time: t });
                             const bt = getTime();
-                            renderMessage('bot', instantResponse, bt);
+                            const botRow = renderMessage('bot', instantResponse, bt);
                             chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
                             saveChat();
-                            messages.scrollTop = messages.scrollHeight;
+                            scrollExchangeIntoView(userRow, true);
                             incrementLimits();
                         } else {
                             input.value = action;
@@ -880,10 +944,10 @@
                     };
                     chipsRow.appendChild(chip);
                 });
-                if (spacer) messages.insertBefore(chipsRow, spacer); else messages.appendChild(chipsRow);
+                messages.appendChild(chipsRow);
             }
-            // Ensure the freshly rendered message is in view
-            setTimeout(() => { messages.scrollTop = messages.scrollHeight; }, 30);
+            // Ensure the freshly rendered message is in view smoothly
+            scrollToBottom(true);
         }, 300);
     }
 
@@ -907,7 +971,7 @@
         actionButtons.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
-        setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} messages.scrollTop = messages.scrollHeight; }, 100);
+        setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottom(true); }, 100);
     }
 
     function hideLeadForm() {
@@ -925,17 +989,18 @@
                 const action = "Book Appointment";
                 const instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
                 const existingChips = document.getElementById('lr-initial-chips');
-                if (existingChips) existingChips.remove();
-                let oldSpacer = document.querySelector('.lr-spacer');
-                if (oldSpacer) oldSpacer.remove();
+                if (existingChips) {
+                    existingChips.classList.add('lr-fade-out');
+                    setTimeout(() => { if (existingChips.parentNode) existingChips.remove(); }, 180);
+                }
                 const t = getTime();
-                renderMessage('user', action, t);
+                const userRow = renderMessage('user', action, t);
                 chatLog.push({ role: 'user', content: action, time: t });
                 const bt = getTime();
-                renderMessage('bot', instantResponse, bt);
+                const botRow = renderMessage('bot', instantResponse, bt);
                 chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
                 saveChat();
-                messages.scrollTop = messages.scrollHeight;
+                scrollExchangeIntoView(userRow, true);
                 incrementLimits();
             } else {
                 showLeadForm("Book your visit");
@@ -979,7 +1044,7 @@
             renderMessage('bot', msg, t);
             chatLog.push({ role: 'assistant', content: msg, time: t });
             saveChat();
-            messages.scrollTop = messages.scrollHeight;
+            scrollToBottom(true);
             leadNameEl.value = "";
             leadContactEl.value = "";
             leadTreatmentEl.value = "";
@@ -1016,7 +1081,6 @@
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
-            const spacer = document.createElement('div'); spacer.className = 'lr-spacer'; messages.appendChild(spacer);
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
@@ -1026,9 +1090,8 @@
                 chatLog = JSON.parse(saved);
                 conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
                 sessionCount = chatLog.filter(m => m.role === 'user').length;
-                const spacer = document.createElement('div'); spacer.className = 'lr-spacer'; messages.appendChild(spacer);
                 chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted));
-                messages.scrollTop = messages.scrollHeight;
+                scrollToBottom(false);
                 checkLimits();
                 if (chatLog.some(m => m.role === 'user')) {
                     clearInputHighlight();
@@ -1039,7 +1102,6 @@
                 const timeNow = getTime();
                 const dateStr = new Date().toLocaleDateString('en-GB');
                 const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
-                const spacer = document.createElement('div'); spacer.className = 'lr-spacer'; messages.appendChild(spacer);
                 chatLog = [];
                 chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
                 renderMessage('system', systemMsg, timeNow);
@@ -1059,7 +1121,6 @@
         const dateStr = new Date().toLocaleDateString('en-GB');
         const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
         messages.innerHTML = "";
-        const spacer = document.createElement('div'); spacer.className = 'lr-spacer'; messages.appendChild(spacer);
         chatLog = [];
         chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
         renderMessage('system', systemMsg, timeNow);
@@ -1096,9 +1157,10 @@
         incrementLimits();
         const timeNow = getTime();
         const existingChips = document.getElementById('lr-initial-chips');
-        if (existingChips) existingChips.remove();
-        let oldSpacer = document.querySelector('.lr-spacer');
-        if (oldSpacer) oldSpacer.remove();
+        if (existingChips) {
+            existingChips.classList.add('lr-fade-out');
+            setTimeout(() => { if (existingChips.parentNode) existingChips.remove(); }, 180);
+        }
 
         const userRow = renderMessage('user', text, timeNow);
         chatLog.push({ role: 'user', content: text, time: timeNow });
@@ -1106,8 +1168,7 @@
         input.value = ""; input.style.height = '40px';
         input.disabled = true; sendBtn.disabled = true;
 
-        const container = document.getElementById('lr-messages');
-        setTimeout(() => { container.scrollTop = userRow.offsetTop - (container.clientHeight * 0.60); }, 50);
+        scrollExchangeIntoView(userRow, true);
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
@@ -1116,9 +1177,7 @@
         botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
-        let spacer = document.createElement('div'); spacer.className = 'lr-spacer';
         messages.appendChild(botRow);
-        messages.appendChild(spacer);
 
         let accumulatedText = "";
         let currentSources = [];
@@ -1138,6 +1197,10 @@
                 if (textQueue.length > 0) {
                     const chars = textQueue.splice(0, 2).join('');
                     if (targetNode) targetNode.textContent += chars;
+                    const distanceFromBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight;
+                    if (distanceFromBottom < 100) {
+                        messages.scrollTop = messages.scrollHeight;
+                    }
                 } else {
                     clearInterval(interval);
                     isTypingAnimationActive = false;
@@ -1183,7 +1246,6 @@
                     cbBtn.onclick = () => showLeadForm("Request a callback");
                 }
             }
-
             // Booking intent:
             // If user wants to book:
             // If clinic has a booking link, bot gives the link and details form does NOT open at all.
@@ -1200,6 +1262,11 @@
                 if (!hasBookingLink && !containsBookingLink) {
                     showLeadForm("Book your visit");
                 }
+            }
+
+            const distanceFromBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight;
+            if (distanceFromBottom < 120) {
+                scrollToBottom(true);
             }
         }
 
