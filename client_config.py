@@ -21,7 +21,6 @@ BOOKING_URL = "https://booking.brightsmile.co.uk"
 # WIDGET QUICK ACTIONS
 # ------------------------------------------
 QUICK_ACTIONS = [
-    "Book Appointment",
     "Treatment Pricing",
     "Emergency Dentist",
     "Opening Hours"
@@ -129,4 +128,4 @@ RULES:
 """
 
 WIDGET_COLORS = {"primary": "#1A1A1A", "background": "#ffffff", "text": "#1f2937"}
-WELCOME_MESSAGE = "Hi! How can I help you today?"
+WELCOME_MESSAGE = "Hi! Ask me anything about our treatments, prices or opening hours."

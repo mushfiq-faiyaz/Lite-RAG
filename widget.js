@@ -15,8 +15,8 @@
 
 
     let CLIENT_NAME = "Bright Smile Dental";
-    let QUICK_ACTIONS = ["Book Appointment", "Treatment Pricing", "Emergency Dentist", "Opening Hours"];
-    let WELCOME_MESSAGE = "Hi! How can I help you today?";
+    let QUICK_ACTIONS = ["Treatment Pricing", "Emergency Dentist", "Opening Hours"];
+    let WELCOME_MESSAGE = "Hi! Ask me anything about our treatments, prices or opening hours.";
     let INSTANT_ANSWERS = {};
     let LEAD_FORM_TREATMENTS = [];
 
@@ -339,10 +339,15 @@
 
         #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
-            flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px;
-            outline: none; font-size: 14px; transition: all 0.2s; background: #f9f9f9;
+            flex: 1; padding: 10px 14px; border: 1.5px solid #ccc; border-radius: 20px;
+            outline: none; font-size: 14px; transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s; background: #f9f9f9;
             font-family: inherit; line-height: 1.4; max-height: 120px; min-height: 40px;
-            overflow-y: auto; resize: none; scrollbar-width: none;
+            overflow-y: auto; resize: none; scrollbar-width: none; color: #1d1d1f;
+        }
+        #lr-input::placeholder { color: #888; }
+        #lr-input.lr-untapped {
+            border-color: ${ACCENT_COLOR};
+            box-shadow: 0 0 0 2px rgba(192, 160, 96, 0.28);
         }
         #lr-input:focus { background: white; border-color: ${ACCENT_COLOR}; box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.2); }
         #lr-input::-webkit-scrollbar { display: none; }
@@ -398,11 +403,182 @@
             }
             #lr-chat-btn { width: 46px; height: 46px; bottom: 16px; right: 16px; }
             .lr-msg { max-width: 88%; }
-            #lr-input { font-size: 16px; }
+            #lr-action-buttons { padding: 6px 10px 4px 10px; gap: 6px; }
+            .lr-action-btn { padding: 7px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #lr-input-area { padding: 4px 10px 8px 10px; gap: 6px; }
+            #lr-input { font-size: 16px; min-height: 38px; padding: 8px 12px; }
+            #lr-send { width: 38px; height: 38px; }
+            #lr-branding { padding: 4px 8px; font-size: 9px; }
             .lr-lead-input { font-size: 16px; }
             #lr-confirm-modal { border-radius: 20px 20px 0 0; }
-            .lr-quick-actions { padding-left: 0; align-items: flex-start; }
+            .lr-quick-actions { padding-left: 0; align-items: flex-start; gap: 6px; margin-top: 6px; }
             .lr-action-chip { padding: 6px 10px; font-size: 12px; }
+        }
+
+        /* ---------- DARK MODE ---------- */
+        @media (prefers-color-scheme: dark) {
+            #lr-chat-window {
+                background: rgba(24, 24, 27, 0.98);
+                box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+            }
+            #lr-messages {
+                background: #121214;
+                scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+            }
+            #lr-messages::-webkit-scrollbar-thumb {
+                background-color: rgba(255, 255, 255, 0.15);
+            }
+            .lr-msg.bot {
+                background: #202023;
+                color: #f3f4f6;
+                border-color: #2e2e34;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            }
+            .lr-msg.user {
+                background: #2a2a2e;
+                color: #ffffff;
+                border: 1px solid #3d3d44;
+            }
+            .lr-system-msg {
+                background: #2a2010;
+                color: #f2cb73;
+                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+            }
+            .lr-sources-list {
+                background: #202023;
+                border-color: #38383f;
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            }
+            .lr-sources-list a, .lr-sources-list span {
+                color: #a1a1aa;
+            }
+            .lr-sources-list a:hover {
+                color: #ffffff;
+            }
+            .lr-sources-summary {
+                color: #82828e;
+            }
+            .lr-sources-summary:hover {
+                color: #d1d5db;
+            }
+            .lr-action-chip {
+                background: #202023;
+                color: #f3f4f6;
+                border-color: ${ACCENT_COLOR};
+                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            }
+            .lr-action-chip:hover {
+                background: rgba(192, 160, 96, 0.15);
+                color: #ffffff;
+                border-color: ${ACCENT_COLOR};
+                box-shadow: 0 4px 12px rgba(192, 160, 96, 0.2);
+            }
+            #lr-action-buttons {
+                background: #18181b;
+                border-top-color: #27272a;
+            }
+            .lr-btn-enquiry {
+                background: #27272a;
+                color: #f3f4f6;
+                border-color: #3f3f46;
+            }
+            .lr-btn-enquiry:hover, .lr-btn-enquiry:active {
+                background: #333338;
+            }
+            #lr-input-area {
+                background: #18181b;
+            }
+            #lr-input {
+                background: #202023;
+                border-color: #3f3f46;
+                color: #f3f4f6;
+            }
+            #lr-input::placeholder {
+                color: #71717a;
+            }
+            #lr-input.lr-untapped {
+                border-color: ${ACCENT_COLOR};
+                box-shadow: 0 0 0 2px rgba(192, 160, 96, 0.32);
+            }
+            #lr-input:focus {
+                background: #27272a;
+                border-color: ${ACCENT_COLOR};
+                box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.25);
+            }
+            #lr-branding {
+                background: #121214;
+                border-top-color: #27272a;
+                color: #71717a;
+            }
+            #lr-lead-form {
+                background: rgba(24, 24, 27, 0.96);
+                border-top-color: rgba(192, 160, 96, 0.35);
+            }
+            .lr-lead-form-title {
+                color: #f3f4f6;
+            }
+            .lr-lead-form-subtitle {
+                color: #9ca3af;
+            }
+            .lr-lead-close {
+                color: #9ca3af;
+            }
+            .lr-lead-close:hover {
+                background: rgba(255, 255, 255, 0.1);
+            }
+            .lr-lead-input {
+                background: #202023;
+                border-color: #3f3f46;
+                color: #f3f4f6;
+            }
+            .lr-lead-input:focus {
+                background: #27272a;
+                border-color: ${ACCENT_COLOR};
+                box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.25);
+            }
+            select.lr-lead-input {
+                background-color: #202023;
+                color: #f3f4f6;
+                background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23aaa' stroke-width='2.5'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
+            }
+            select.lr-lead-input option {
+                background: #202023;
+                color: #f3f4f6;
+            }
+            .lr-lead-gdpr {
+                color: #9ca3af;
+            }
+            #lr-legal-container {
+                background: #18181b;
+                border-top-color: #27272a;
+            }
+            .lr-legal-title {
+                color: #f3f4f6;
+            }
+            .lr-legal-text {
+                color: #d1d5db;
+            }
+            .lr-demo-warning {
+                background: #2a2010;
+                color: #f2cb73;
+            }
+            .lr-modal-content {
+                background: #202023;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+            }
+            .lr-modal-title {
+                color: #f3f4f6;
+            }
+            .lr-modal-text {
+                color: #9ca3af;
+            }
+            .lr-btn-cancel {
+                background: #2e2e34;
+                color: #f3f4f6;
+            }
+            .lr-btn-cancel:hover, .lr-btn-cancel:active {
+                background: #3a3a42;
+            }
         }
 
         /* ---------- REDUCED MOTION ---------- */
@@ -489,7 +665,7 @@
                 <button class="lr-action-btn lr-btn-book" id="btn-book-appointment">Book Appointment</button>
             </div>
             <div id="lr-input-area">
-                <textarea id="lr-input" placeholder="Type your message..." rows="1"></textarea>
+                <textarea id="lr-input" class="lr-untapped" placeholder="Ask me anything..." rows="1"></textarea>
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             <div id="lr-branding">
@@ -536,7 +712,9 @@
         .then(res => res.json())
         .then(data => {
             if (data.client_name) { CLIENT_NAME = data.client_name; document.getElementById('lr-client-name-display').innerText = CLIENT_NAME; }
-            if (data.quick_actions) QUICK_ACTIONS = data.quick_actions;
+            if (data.quick_actions && Array.isArray(data.quick_actions)) {
+                QUICK_ACTIONS = data.quick_actions.filter(a => a.toLowerCase() !== "book appointment");
+            }
             if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
             if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
             if (typeof data.booking_url !== 'undefined') {
@@ -822,10 +1000,9 @@
                 const chipsRow = document.createElement('div');
                 chipsRow.className = 'lr-quick-actions';
                 chipsRow.id = 'lr-initial-chips';
-                QUICK_ACTIONS.forEach((action, index) => {
+                QUICK_ACTIONS.forEach((action) => {
                     const chip = document.createElement('button');
                     chip.className = 'lr-action-chip';
-                    if (index === 0) chip.classList.add('lr-action-chip-primary');
                     const lowerAction = action.toLowerCase();
                     const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
                     chip.innerHTML = `${iconSvg} <span>${action}</span>`;
@@ -981,6 +1158,20 @@
         }
     };
 
+    function clearInputHighlight() {
+        input.classList.remove('lr-untapped');
+        input.removeEventListener('focus', clearInputHighlight);
+        input.removeEventListener('pointerdown', clearInputHighlight);
+    }
+
+    function setupInputHighlight() {
+        input.classList.add('lr-untapped');
+        input.removeEventListener('focus', clearInputHighlight);
+        input.removeEventListener('pointerdown', clearInputHighlight);
+        input.addEventListener('focus', clearInputHighlight, { once: true });
+        input.addEventListener('pointerdown', clearInputHighlight, { once: true });
+    }
+
     function loadChat() {
         messages.innerHTML = "";
         const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
@@ -1004,6 +1195,11 @@
                 chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted));
                 messages.scrollTop = messages.scrollHeight;
                 checkLimits();
+                if (chatLog.some(m => m.role === 'user')) {
+                    clearInputHighlight();
+                } else {
+                    setupInputHighlight();
+                }
             } else {
                 const timeNow = getTime();
                 const dateStr = new Date().toLocaleDateString('en-GB');
@@ -1013,6 +1209,7 @@
                 chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
                 renderMessage('system', systemMsg, timeNow);
                 checkLimits();
+                setupInputHighlight();
             }
         }
     }
@@ -1034,6 +1231,7 @@
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);
         checkLimits();
+        setupInputHighlight();
     };
 
     loadChat();
@@ -1052,10 +1250,12 @@
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);
         input.value = ""; input.style.height = 'auto';
+        setupInputHighlight();
     };
 
     async function sendMessage() {
         if (!checkLimits()) return;
+        clearInputHighlight();
         const text = input.value.trim();
         if (!text) return;
         incrementLimits();

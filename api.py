@@ -93,7 +93,7 @@ def get_config():
     return {
         "client_name": CLIENT_NAME,
         "quick_actions": QUICK_ACTIONS,
-        "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! How can I help you today?",
+        "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! Ask me anything about our treatments, prices or opening hours.",
         "instant_answers": INSTANT_ANSWERS,
         "lead_form_treatments": LEAD_FORM_TREATMENTS,
         "booking_url": BOOKING_URL or "",
