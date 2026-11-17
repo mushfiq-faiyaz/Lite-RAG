@@ -712,20 +712,22 @@
     function scrollMessageIntoView(msgRow) {
         if (!msgRow) return;
         requestAnimationFrame(() => {
-            const containerTop = messages.scrollTop;
-            const containerBottom = containerTop + messages.clientHeight;
+            const containerHeight = messages.clientHeight;
             const msgTop = msgRow.offsetTop;
             const msgBottom = msgTop + msgRow.offsetHeight;
+            const maxScroll = Math.max(0, messages.scrollHeight - containerHeight);
 
-            // Only scroll if the message extends below the visible viewport.
-            // Scrolls down just enough so the message is nestled comfortably at the bottom,
-            // matching the exact position shown in Photo 2, without scrolling away previous messages.
-            if (msgBottom > containerBottom) {
+            // Position user's message comfortably in view with ~160px visible below it
+            // for the bot's response, exactly matching the position shown in Photo 2.
+            const targetScroll = Math.max(0, msgBottom - containerHeight + 160);
+
+            if (targetScroll > 0) {
+                const finalScroll = Math.min(targetScroll, maxScroll);
                 messages.scrollTo({
-                    top: msgBottom - messages.clientHeight + 16,
+                    top: finalScroll,
                     behavior: 'smooth'
                 });
-            } else if (msgTop < containerTop) {
+            } else if (messages.scrollTop > msgTop) {
                 messages.scrollTo({
                     top: Math.max(0, msgTop - 12),
                     behavior: 'smooth'
@@ -1274,8 +1276,6 @@
         input.value = ""; input.style.height = '40px';
         input.disabled = true; sendBtn.disabled = true;
 
-        scrollMessageIntoView(userRow);
-
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
@@ -1284,6 +1284,8 @@
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
+
+        scrollMessageIntoView(userRow);
 
         let accumulatedText = "";
         let currentSources = [];
@@ -1396,6 +1398,7 @@
                             botDiv.innerHTML = '<div class="lr-msg-text" style="width: 100%; max-width: 100%;"><span class="lr-stream-text" style="white-space: pre-wrap; display: block; word-break: break-word;"></span></div>';
                             streamTextNode = botDiv.querySelector('.lr-stream-text');
                             isFirstChunk = false;
+                            scrollMessageIntoView(userRow);
                         }
                         accumulatedText += event.data;
                         textQueue.push(...event.data.split(''));
