@@ -14,7 +14,8 @@ load_dotenv()
 
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
-FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+FALLBACK_MSG = f"I'm not sure about that. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+CALLBACK_OFFER_MSG = "I'm not sure about that. Would you like someone from our clinic to call you back?"
 
 # --- META DETECTION (lead form triggers, emergency bypass) ---
 EMERGENCY_KEYWORDS = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow",
@@ -39,9 +40,11 @@ def detect_meta(question: str) -> dict:
         and not any(w in q for w in EMERGENCY_EXCLUDE)
     )
     is_booking = any(p in q for p in BOOKING_PHRASES)
+    has_booking_link = bool(BOOKING_URL and BOOKING_URL.strip())
     return {
         "emergency": is_emergency,
         "booking_intent": is_booking and not is_emergency,
+        "has_booking_link": has_booking_link,
     }
 
 
@@ -212,7 +215,7 @@ def check_fast_path(question: str):
     return None
 
 
-def ask_bot(question: str, history: list = None):
+def ask_bot(question: str, history: list = None, callback_offered: bool = False):
     meta = detect_meta(question)
 
     if is_blocked(question):
@@ -223,6 +226,9 @@ def ask_bot(question: str, history: list = None):
         return {"answer": fast_answer, "sources": [], "meta": meta}
 
     if history is None: history = []
+
+    can_offer_callback = (not callback_offered) and not any(CALLBACK_OFFER_MSG in m.get("content", "") for m in history)
+    fallback_answer = CALLBACK_OFFER_MSG if can_offer_callback else FALLBACK_MSG
 
     fixed_question = fix_typos(normalize_hyphens(question))
     cache_key = fixed_question.lower().strip()
@@ -242,7 +248,7 @@ def ask_bot(question: str, history: list = None):
 
     context_text, sources = get_context(search_query)
     if not context_text:
-        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
+        return {"answer": fallback_answer, "sources": [], "meta": meta, "offer_callback": can_offer_callback}
 
     today_date = datetime.datetime.now().strftime("%B %d, %Y")
     is_broad_pricing = any(w in fixed_question.lower() for w in ["treatment pricing", "price list", "all prices", "what are your fees"])
@@ -261,10 +267,10 @@ def ask_bot(question: str, history: list = None):
     try:
         answer = call_llm(messages)
     except Exception:
-        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
+        return {"answer": fallback_answer, "sources": [], "meta": meta, "offer_callback": can_offer_callback}
 
-    if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
-        return {"answer": FALLBACK_MSG, "sources": [], "meta": meta}
+    if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower() or "not sure" in answer.lower():
+        return {"answer": fallback_answer, "sources": [], "meta": meta, "offer_callback": can_offer_callback}
 
     final_result = {"answer": clean_llm_output(answer), "sources": sources}
     _response_cache[cache_key] = final_result
@@ -273,8 +279,9 @@ def ask_bot(question: str, history: list = None):
     return {**final_result, "meta": meta}
 
 
-def stream_bot(question: str, history: list = None):
+def stream_bot(question: str, history: list = None, callback_offered: bool = False):
     try:
+        if history is None: history = []
         # Emit meta event FIRST so widget knows about emergency / booking intent
         meta = detect_meta(question)
         yield {"type": "meta", "data": meta}
@@ -290,7 +297,8 @@ def stream_bot(question: str, history: list = None):
             yield {"type": "token", "data": fast_answer}
             return
 
-        if history is None: history = []
+        can_offer_callback = (not callback_offered) and not any(CALLBACK_OFFER_MSG in m.get("content", "") for m in history)
+        fallback_answer = CALLBACK_OFFER_MSG if can_offer_callback else FALLBACK_MSG
 
         fixed_question = fix_typos(normalize_hyphens(question))
         cache_key = fixed_question.lower().strip()
@@ -313,7 +321,8 @@ def stream_bot(question: str, history: list = None):
         context_text, sources = get_context(search_query)
         if not context_text:
             yield {"type": "sources", "data": []}
-            yield {"type": "token", "data": FALLBACK_MSG}
+            yield {"type": "offer_callback", "data": can_offer_callback}
+            yield {"type": "token", "data": fallback_answer}
             return
 
         yield {"type": "sources", "data": sources}
@@ -338,13 +347,15 @@ def stream_bot(question: str, history: list = None):
                 full_response += token
                 yield {"type": "token", "data": token}
 
-            if full_response and "don't have that information" not in full_response.lower():
+            if full_response and "don't have that information" not in full_response.lower() and "not sure" not in full_response.lower():
                 _response_cache[cache_key] = {"answer": clean_llm_output(full_response), "sources": sources}
                 if len(_response_cache) > _MAX_CACHE:
                     _response_cache.popitem(last=False)
 
         except Exception:
-            yield {"type": "token", "data": FALLBACK_MSG}
+            yield {"type": "offer_callback", "data": can_offer_callback}
+            yield {"type": "token", "data": fallback_answer}
 
     except Exception:
+        yield {"type": "offer_callback", "data": False}
         yield {"type": "token", "data": FALLBACK_MSG}

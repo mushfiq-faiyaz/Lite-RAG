@@ -53,6 +53,18 @@ LEAD_FORM_TREATMENTS = [
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
 
+BOOKING_RESPONSE = (
+    f"Here is the booking link: [Book online]({BOOKING_URL})"
+    if BOOKING_URL and BOOKING_URL.strip()
+    else "We don't have an online booking link at the moment. Please share your details in the form and our team will get in touch to book your visit."
+)
+
+BOOKING_RULE = (
+    f"Append exactly: Here is the booking link: [Book online]({BOOKING_URL})"
+    if BOOKING_URL and BOOKING_URL.strip()
+    else "Ask the user to leave their details in the form so the clinic can book their visit."
+)
+
 # ------------------------------------------
 # INSTANT FAST-PATH ANSWERS
 # ------------------------------------------
@@ -71,7 +83,7 @@ INSTANT_ANSWERS = {
     },
     "booking_link": {
         "keywords": ["booking link", "book online", "how to book", "booking url", "booking", "book appointment"],
-        "response": f"Here is the booking link: [Book online]({BOOKING_URL})"
+        "response": BOOKING_RESPONSE
     },
     "broad_pricing": {
         "keywords": ["treatment pricing", "price list", "all prices", "pricing"],
@@ -112,8 +124,8 @@ RULES:
 - Treatments: if a treatment isn't in the context, say "I don't have that information". Never substitute a similar one.
 - Location: reply with {CLINIC_ADDRESS}.
 - Staff: only talk about the person asked about.
-- Booking: you cannot book. Append exactly: Here is the booking link: [Book online]({BOOKING_URL})
-- Unknown answer: say "I don't have that information" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
+- Booking: you cannot book. {BOOKING_RULE}
+- Unknown answer: say "I'm not sure about that" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """
 
 WIDGET_COLORS = {"primary": "#1A1A1A", "background": "#ffffff", "text": "#1f2937"}

@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 
 # Import config variables
 from client_config import (
-    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL,
+    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL, BOOKING_URL,
     QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
     LEAD_FORM_TREATMENTS,
 )
@@ -96,12 +96,14 @@ def get_config():
         "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! How can I help you today?",
         "instant_answers": INSTANT_ANSWERS,
         "lead_form_treatments": LEAD_FORM_TREATMENTS,
+        "booking_url": BOOKING_URL or "",
     }
 
 
 class ChatRequest(BaseModel):
     message: str
     history: Optional[List[Dict[str, Any]]] = None
+    callback_offered: Optional[bool] = False
 
 
 class LeadRequest(BaseModel):
@@ -122,7 +124,7 @@ def health():
 @limiter.limit("10/minute")
 def chat(request: Request, req: ChatRequest):
     try:
-        result = ask_bot(req.message, req.history)
+        result = ask_bot(req.message, req.history, req.callback_offered or False)
         answer = result.get("answer", "")
 
         if "[Source Website:" in answer or "[Source Document:" in answer:
@@ -145,7 +147,7 @@ def chat_stream(request: Request, req: ChatRequest):
     def event_generator():
         has_sent_text = False
 
-        for event in stream_bot(req.message, req.history):
+        for event in stream_bot(req.message, req.history, req.callback_offered or False):
             if event["type"] == "sources":
                 if event["data"] and len(event["data"]) > 2:
                     event["data"] = event["data"][:2]

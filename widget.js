@@ -25,7 +25,8 @@
     const IS_DEMO = true;
 
     const TERMS_URL = "https://your-terms-link.com";
-    const BOOKING_URL = "https://booking.brightsmile.co.uk";
+    let BOOKING_URL = "https://booking.brightsmile.co.uk";
+    let callbackOffered = sessionStorage.getItem("ranfie_callback_offered") === "true";
 
     const MAX_SESSION_LIMIT = 12;
     const MAX_DAILY_LIMIT = 8;
@@ -325,6 +326,17 @@
         .lr-btn-book:active { transform: scale(0.96); }
         .lr-btn-book:hover { filter: brightness(0.9); }
 
+        .lr-callback-offer { margin-top: 10px; }
+        .lr-callback-offer-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            background: ${ACCENT_COLOR}; color: white; border: none; border-radius: 8px;
+            padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 2px 6px rgba(192, 160, 96, 0.25);
+            transition: filter 0.15s, transform 0.1s; font-family: inherit;
+        }
+        .lr-callback-offer-btn:hover { filter: brightness(0.92); }
+        .lr-callback-offer-btn:active { transform: scale(0.96); }
+
         #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
             flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px;
@@ -436,7 +448,7 @@
             <div id="lr-messages"></div>
             <div id="lr-lead-form">
                 <div class="lr-lead-form-header">
-                    <span class="lr-lead-form-title">Leave your details</span>
+                    <span class="lr-lead-form-title">Request a callback</span>
                     <button id="lr-lead-close" class="lr-lead-close" aria-label="Close">${iconXSmall}</button>
                 </div>
                 <div class="lr-lead-form-subtitle">We'll get back to you as soon as possible.</div>
@@ -473,8 +485,8 @@
                 <div class="lr-terms-link"><a href="${TERMS_URL}" target="_blank">Terms of Service</a></div>
             </div>
             <div id="lr-action-buttons">
-                <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Leave my details</button>
-                <a href="${BOOKING_URL}" target="_blank" class="lr-action-btn lr-btn-book">Book Appointment</a>
+                <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Request a callback</button>
+                <button class="lr-action-btn lr-btn-book" id="btn-book-appointment">Book Appointment</button>
             </div>
             <div id="lr-input-area">
                 <textarea id="lr-input" placeholder="Type your message..." rows="1"></textarea>
@@ -497,6 +509,7 @@
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
     const leaveDetailsBtn = document.getElementById('btn-leave-details');
+    const bookApptBtn = document.getElementById('btn-book-appointment');
     const legalContainer = document.getElementById('lr-legal-container');
     const actionButtons = document.getElementById('lr-action-buttons');
     const inputArea = document.getElementById('lr-input-area');
@@ -526,6 +539,9 @@
             if (data.quick_actions) QUICK_ACTIONS = data.quick_actions;
             if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
             if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
+            if (typeof data.booking_url !== 'undefined') {
+                BOOKING_URL = (data.booking_url || "").trim();
+            }
             if (data.lead_form_treatments && Array.isArray(data.lead_form_treatments)) {
                 LEAD_FORM_TREATMENTS = data.lead_form_treatments;
                 populateTreatmentDropdown();
@@ -729,9 +745,13 @@
         return html;
     }
 
-    function buildBubbleInner(role, text, time, sources) {
+    function buildBubbleInner(role, text, time, sources, hasCallbackOffer = false) {
         const hasSrc = role === 'bot' && sources && sources.length > 0;
-        let html = `<div class="lr-msg-text">${formatText(text)}<span class="lr-pad ${hasSrc ? 'lr-has-src' : ''}"></span></div>`;
+        let html = `<div class="lr-msg-text">${formatText(text)}`;
+        if (hasCallbackOffer) {
+            html += `<div class="lr-callback-offer"><button type="button" class="lr-callback-offer-btn">Request a callback</button></div>`;
+        }
+        html += `<span class="lr-pad ${hasSrc ? 'lr-has-src' : ''}"></span></div>`;
         html += `<div class="lr-msg-footer">`;
         if (hasSrc) {
             const formatted = sources.map(s => {
@@ -744,7 +764,7 @@
         return html;
     }
 
-    function renderMessage(role, text, time, sources = []) {
+    function renderMessage(role, text, time, sources = [], hasCallbackOffer = false) {
         if (role === 'system') {
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
@@ -756,9 +776,16 @@
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
         const avatar = role === 'user' ? '' : botAvatar;
-        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources)}</div>`;
+        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources, hasCallbackOffer)}</div>`;
         const spacer = document.querySelector('.lr-spacer');
         if (spacer) messages.insertBefore(row, spacer); else messages.appendChild(row);
+
+        if (hasCallbackOffer) {
+            const cbBtn = row.querySelector('.lr-callback-offer-btn');
+            if (cbBtn) {
+                cbBtn.onclick = () => showLeadForm("Request a callback");
+            }
+        }
         return row;
     }
 
@@ -812,9 +839,15 @@
                                 if (data.keywords.some(kw => lowerAction.includes(kw))) { instantResponse = data.response; break; }
                             }
                         }
-                        if (!instantResponse) {
-                            if (lowerAction.includes("book appointment")) instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
-                            else if (lowerAction.includes("treatment pricing")) instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
+                        if (lowerAction.includes("book appointment")) {
+                            if (BOOKING_URL && BOOKING_URL.trim() !== "") {
+                                instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
+                            } else {
+                                instantResponse = "Please fill in your details in the form to book your visit.";
+                                showLeadForm("Book your visit");
+                            }
+                        } else if (!instantResponse) {
+                            if (lowerAction.includes("treatment pricing")) instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
                             else if (lowerAction.includes("emergency dentist")) instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678.";
                             else if (lowerAction.includes("opening hours")) instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
                         }
@@ -853,8 +886,10 @@
         return null;
     }
 
-    function showLeadForm() {
+    function showLeadForm(title = "Request a callback") {
         if (leadSubmitted) return;
+        const titleEl = document.querySelector('.lr-lead-form-title');
+        if (titleEl) titleEl.textContent = title;
         if (leadForm.classList.contains('lr-visible')) return;
         leadForm.classList.add('lr-visible');
         actionButtons.style.display = 'none';
@@ -870,7 +905,31 @@
     }
 
     leadCloseBtn.onclick = hideLeadForm;
-    leaveDetailsBtn.onclick = () => showLeadForm();
+    leaveDetailsBtn.onclick = () => showLeadForm("Request a callback");
+
+    if (bookApptBtn) {
+        bookApptBtn.onclick = () => {
+            if (BOOKING_URL && BOOKING_URL.trim() !== "") {
+                const action = "Book Appointment";
+                const instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
+                const existingChips = document.getElementById('lr-initial-chips');
+                if (existingChips) existingChips.remove();
+                let oldSpacer = document.querySelector('.lr-spacer');
+                if (oldSpacer) oldSpacer.remove();
+                const t = getTime();
+                renderMessage('user', action, t);
+                chatLog.push({ role: 'user', content: action, time: t });
+                const bt = getTime();
+                renderMessage('bot', instantResponse, bt);
+                chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
+                saveChat();
+                messages.scrollTop = messages.scrollHeight;
+                incrementLimits();
+            } else {
+                showLeadForm("Book your visit");
+            }
+        };
+    }
 
     leadSubmitBtn.onclick = async () => {
         const name = leadNameEl.value.trim();
@@ -942,7 +1001,7 @@
                 conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
                 sessionCount = chatLog.filter(m => m.role === 'user').length;
                 const spacer = document.createElement('div'); spacer.className = 'lr-spacer'; messages.appendChild(spacer);
-                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources));
+                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted));
                 messages.scrollTop = messages.scrollHeight;
                 checkLimits();
             } else {
@@ -985,6 +1044,8 @@
     confirmYes.onclick = () => {
         confirmModal.style.display = 'none';
         sessionStorage.removeItem("ranfie_chat_log");
+        sessionStorage.removeItem("ranfie_callback_offered");
+        callbackOffered = false;
         chatLog = []; conversationHistory = []; sessionCount = 0; isTypingGreeting = false;
         leadSubmitted = false; hideLeadForm(); leaveDetailsBtn.style.display = '';
         loadChat();
@@ -1026,7 +1087,8 @@
 
         let accumulatedText = "";
         let currentSources = [];
-        let meta = { emergency: false, booking_intent: false };
+        let meta = { emergency: false, booking_intent: false, has_booking_link: false };
+        let shouldOfferCallback = false;
         let isFirstChunk = true;
 
         let textQueue = [];
@@ -1051,16 +1113,58 @@
 
         function finishStreaming() {
             const timeBot = getTime();
-            chatLog.push({ role: 'assistant', content: accumulatedText, time: timeBot, sources: currentSources });
-            saveChat();
-            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
-            const finalText = accumulatedText.trim() === "" ? "I don't have that information. Please contact the clinic." : accumulatedText;
-            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources);
             input.disabled = false; sendBtn.disabled = false;
             checkLimits();
-            if (!meta.emergency && !leadSubmitted) {
-                if (meta.booking_intent) showLeadForm();
-                else if (finalText.toLowerCase().includes("i don't have that information")) showLeadForm();
+
+            let finalText = accumulatedText.trim() === "" ? "I'm not sure about that. Please contact the clinic directly." : accumulatedText;
+
+            const isUnknownAnswer = (
+                shouldOfferCallback ||
+                finalText.toLowerCase().includes("not sure") ||
+                finalText.toLowerCase().includes("don't have that information") ||
+                accumulatedText.trim() === ""
+            );
+
+            let displayOfferBtn = false;
+            if (isUnknownAnswer) {
+                if (!meta.emergency && !leadSubmitted && !callbackOffered) {
+                    displayOfferBtn = true;
+                    callbackOffered = true;
+                    sessionStorage.setItem("ranfie_callback_offered", "true");
+                    finalText = "I'm not sure about that. Would you like someone from our clinic to call you back?";
+                } else if (!displayOfferBtn && (finalText.toLowerCase().includes("don't have that information") || accumulatedText.trim() === "")) {
+                    finalText = "I'm not sure about that. Please contact the clinic directly.";
+                }
+            }
+
+            chatLog.push({ role: 'assistant', content: finalText, time: timeBot, sources: currentSources, hasCallbackOffer: displayOfferBtn });
+            saveChat();
+            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+
+            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources, displayOfferBtn);
+            if (displayOfferBtn) {
+                const cbBtn = botDiv.querySelector('.lr-callback-offer-btn');
+                if (cbBtn) {
+                    cbBtn.onclick = () => showLeadForm("Request a callback");
+                }
+            }
+
+            // Booking intent:
+            // If user wants to book:
+            // If clinic has a booking link, bot gives the link and details form does NOT open at all.
+            // If clinic has no booking link, details form opens with title "Book your visit".
+            const hasBookingLink = Boolean((BOOKING_URL && BOOKING_URL.trim() !== "") || meta.has_booking_link);
+            const containsBookingLink = (
+                finalText.toLowerCase().includes("booking link") ||
+                finalText.includes("Book online") ||
+                finalText.includes("http://") ||
+                finalText.includes("https://")
+            );
+
+            if (!meta.emergency && !leadSubmitted && meta.booking_intent) {
+                if (!hasBookingLink && !containsBookingLink) {
+                    showLeadForm("Book your visit");
+                }
             }
         }
 
@@ -1068,7 +1172,7 @@
             const res = await fetch(API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text, history: conversationHistory })
+                body: JSON.stringify({ message: text, history: conversationHistory, callback_offered: callbackOffered })
             });
             const reader = res.body.getReader();
             const decoder = new TextDecoder("utf-8");
@@ -1086,6 +1190,7 @@
                     const event = JSON.parse(dataString);
                     if (event.type === "meta") { meta = event.data; }
                     else if (event.type === "sources") { currentSources = event.data; }
+                    else if (event.type === "offer_callback") { shouldOfferCallback = Boolean(event.data); }
                     else if (event.type === "token") {
                         if (isFirstChunk) {
                             botDiv.classList.remove('lr-typing-bubble');
