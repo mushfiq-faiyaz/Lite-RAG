@@ -22,7 +22,7 @@
 
     const PRIMARY_COLOR = "#1A1A1A";
     const ACCENT_COLOR = "#C0A060";
-    const IS_DEMO = true;
+    const IS_DEMO = false;
 
     const TERMS_URL = "https://your-terms-link.com";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
@@ -341,7 +341,7 @@
 
         #lr-legal-container { background: white; border-top: 1px solid #eee; padding: 16px; display: none; }
         .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
-        .lr-demo-warning { font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
+        .lr-demo-warning { font-size: 11px; color: #6b7280; background: #f3f4f6; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
         .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 16px; line-height: 1.5; }
         #lr-inline-agree-btn {
             background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px;
@@ -524,7 +524,7 @@
             </div>
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
-                <div class="lr-demo-warning" id="lr-demo-warning">Unofficial demo prepared by RanFie.</div>
+                <div class="lr-demo-warning" id="lr-demo-warning">Prepared by RanFie.</div>
                 <div class="lr-legal-text">
                     This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
                 </div>
@@ -577,7 +577,7 @@
 
     let isOpen = false;
     let _maxVvHeight = 0;
-    if (IS_DEMO) demoWarning.style.display = "block";
+    demoWarning.style.display = "block";
 
     fetch(CONFIG_URL)
         .then(res => res.json())
