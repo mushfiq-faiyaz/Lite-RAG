@@ -436,7 +436,7 @@
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
 
         #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; flex-shrink: 0; }
-        .lr-warning-text { color: #d97706; font-weight: 600; }
+        .lr-warning-text { color: #888; font-weight: 600; }
 
         #lr-confirm-modal {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -594,8 +594,7 @@
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             <div id="lr-branding">
-                <span class="lr-warning-text">⚠️ Confirm prices with clinic.</span>
-                AI assistant. Emergency? 999. Powered by RanFie.
+                Confirm prices with clinic. AI assistant. Emergency? 999.
             </div>
         </div>
     `;
