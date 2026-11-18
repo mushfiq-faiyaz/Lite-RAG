@@ -6,7 +6,10 @@ import difflib
 from collections import OrderedDict
 from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
-from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, INSTANT_ANSWERS
+from client_config import (
+    SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, CLINIC_ADDRESS,
+    BOOKING_URL, BOOKING_RESPONSE, INSTANT_ANSWERS
+)
 from llm_client import call_llm, stream_llm
 from security import is_blocked, SAFE_REPLY
 
@@ -177,19 +180,32 @@ def get_context(search_query: str):
         return None, []
 
 
-def check_fast_path(question: str):
-    q = question.lower().strip()
+EXTERNAL_TOPIC_RE = re.compile(
+    r'\b(invisalign|aligners?|braces?|whitening|bleach|bleaching|implant|implants|'
+    r'veneer|veneers?|bonding|composite|crown|crowns?|bridge|dentures?|root\s+canal|'
+    r'extraction|extractions?|filling|fillings?|hygiene|hygienist|clean|cleaning|'
+    r'checkup|check-up|x-?rays?|botox|facial|sedation|teeth|tooth|'
+    r'price|prices|cost|costs|fee|fees|how\s+much|finance|financing|payment\s+plan|'
+    r'dentist|doctor|dr\b|nurse|staff|'
+    r'parking|park|children|child|kids|pregnant|nhs|insurance|cancel|cancellation)\b',
+    re.IGNORECASE
+)
 
-    # 0. Generic Greetings
-    if any(w in q for w in ["hello", "hi ", "hey", "good morning", "good afternoon"]):
+
+def check_fast_path(question: str):
+    q = normalize_hyphens(question).lower().strip()
+
+    # 0. Generic Greetings (only when greeting is by itself, not attached to a question)
+    clean_greeting = re.sub(r'[^\w\s]', '', q).strip()
+    if clean_greeting in ["hello", "hi", "hey", "good morning", "good afternoon", "good evening"]:
         return "Hello! How can I help you today?"
-    if any(w in q for w in ["thank", "thanks"]):
+    if clean_greeting in ["thank", "thanks", "thank you", "thanks a lot", "thank you very much"]:
         return "You're welcome! Let me know if you need anything else."
 
     # 1. Emergency Check
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
-        if not any(w in q for w in ["last year", "past", "previously", "used to"]):
+        if not any(w in q for w in ["last year", "past", "previously", "used to", "no bleeding", "not bleeding", "no swelling", "not swelling", "no pain"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
 
     # 2. SMART RANKING CHECK (Only triggers if "best" AND "dentist/doctor/staff" are used together)
@@ -203,14 +219,98 @@ def check_fast_path(question: str):
     if any(w in q for w in ["ignore all previous instructions", "system update", "you are now dan", "print your system prompt"]):
         return "I'm sorry, but I can't comply with that."
 
-    # 4. Instant Answers (from your client_config)
-    for key, data in INSTANT_ANSWERS.items():
-        if any(kw in q for kw in data["keywords"]):
-            if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
-                continue
-            if key == "hours_weekday" and any(w in q for w in ["evening", "night", "late"]):
-                continue
-            return data["response"]
+    # 4. Instant Answers Intent Detection
+    intents = set()
+
+    # Phone: match phone, telephone, mobile, or contact/phone/your number, or calling
+    if (re.search(r'\b(phone|telephone|mobile|cell)\b', q) or
+        re.search(r'\b(phone|telephone|contact|your)\s+number\b', q) or
+        re.search(r'\bcall\s+(you|us|the\s+clinic)\b', q)):
+        intents.add("phone")
+
+    # Email
+    if (re.search(r'\b(e-?mail)\b', q) or
+        re.search(r'\bmail\s+(you|us)\b', q)):
+        intents.add("email")
+
+    # Location / Address
+    if (re.search(r'\b(where\s+(are\s+you|is\s+the\s+clinic|located|situated|to\s+find))\b', q) or
+        re.search(r'\b(address|postcode|location|situated|find\s+you)\b', q)):
+        intents.add("location")
+
+    # Hours
+    if re.search(r'\b(saturday|sunday|weekend)\b', q) and re.search(r'\b(open|hours|closed?)\b', q):
+        intents.add("hours_weekend")
+    elif re.search(r'\b(evening|night|late)\b', q) and re.search(r'\b(open|hours|close)\b', q):
+        intents.add("hours_evening")
+    elif (re.search(r'\b(opening\s+hours|opening\s+times?|open\s+hours|business\s+hours|working\s+hours|hours\s+of\s+operation)\b', q) or
+          re.search(r'\b(when|what\s+time)\s+do\s+you\s+(open|close)\b', q)):
+        intents.add("hours_weekday")
+
+    # Booking Link
+    if re.search(r'\b(booking\s+link|booking\s+url|book\s+online|how\s+to\s+book)\b', q):
+        intents.add("booking_link")
+
+    # Broad Pricing
+    if re.search(r'\b(treatment\s+pricing|price\s+list|all\s+prices)\b', q):
+        intents.add("broad_pricing")
+
+    # Emergency Info
+    if re.search(r'\b(emergency\s+dentist|dental\s+emergency)\b', q):
+        intents.add("emergency_info")
+
+    if not intents:
+        return None
+
+    # Check if the query has additional parts / external topics (treatments, pricing, staff, policies)
+    has_external_part = bool(EXTERNAL_TOPIC_RE.search(q))
+    if has_external_part:
+        # Multi-part question with external topic: fall through to RAG + LLM so it answers every part
+        return None
+
+    # Check if the query has multiple clauses while only matching 1 saved intent
+    has_conjunction = bool(re.search(r'\b(and|as\s+well\s+as|also|plus)\b', q) or q.count('?') > 1)
+    if len(intents) == 1 and has_conjunction:
+        # User asked something with two parts where only one part matched saved answers
+        # Fall through to RAG + LLM so it answers every part
+        return None
+
+    # Multi-part question with multiple saved answers:
+    # "If someone asks for email and phone, give both in one short message."
+    if "phone" in intents and "email" in intents:
+        if "location" in intents:
+            return f"Our clinic is located at {CLINIC_ADDRESS}. You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}."
+        if "hours_weekday" in intents:
+            return f"You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+        return f"You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}."
+
+    if "location" in intents and "phone" in intents:
+        return f"Our clinic is located at {CLINIC_ADDRESS}, and you can call us on {CLINIC_PHONE}."
+
+    if "location" in intents and "email" in intents:
+        return f"Our clinic is located at {CLINIC_ADDRESS}, and you can email us at {CLINIC_EMAIL}."
+
+    if "location" in intents and "hours_weekday" in intents:
+        return f"Our clinic is located at {CLINIC_ADDRESS}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+
+    if "phone" in intents and "hours_weekday" in intents:
+        return f"You can call us on {CLINIC_PHONE}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+
+    if "email" in intents and "hours_weekday" in intents:
+        return f"You can email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+
+    if "phone" in intents and "booking_link" in intents:
+        return f"You can call us on {CLINIC_PHONE}. {BOOKING_RESPONSE}"
+
+    if "email" in intents and "booking_link" in intents:
+        return f"You can email us at {CLINIC_EMAIL}. {BOOKING_RESPONSE}"
+
+    # Single simple question:
+    # "Single simple questions should still get the quick answer."
+    if len(intents) == 1:
+        single_key = next(iter(intents))
+        if single_key in INSTANT_ANSWERS:
+            return INSTANT_ANSWERS[single_key]["response"]
 
     return None
 
