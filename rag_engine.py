@@ -32,7 +32,15 @@ BOOKING_PHRASES = [
     "want to book", "want an appointment", "need an appointment", "schedule an appointment",
     "schedule appointment", "see a dentist", "booking link", "book online", "book now",
     "how to book", "can i book", "can i make an appointment", "booking", "appointment",
-    "schedule", "availability",
+    "schedule", "availability", "wanna book", "i wanna book", "reserve a slot", "book a visit",
+    "book visit"
+]
+
+CALLBACK_PHRASES = [
+    "request a call back", "request a callback", "call back", "callback", "call me back",
+    "call me", "can you call me", "please call me", "leave my details", "leave details",
+    "speak to someone", "have someone call me", "ring me back", "ring me", "contact me",
+    "i request a call back", "i request a callback"
 ]
 
 
@@ -42,11 +50,14 @@ def detect_meta(question: str) -> dict:
         any(w in q for w in EMERGENCY_KEYWORDS)
         and not any(w in q for w in EMERGENCY_EXCLUDE)
     )
-    is_booking = any(p in q for p in BOOKING_PHRASES)
+    is_callback = any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in CALLBACK_PHRASES) or bool(re.search(r'\b(call\s*back|call\s+me(\s+back)?|request\s+a\s+call\s*back|speak\s+to\s+someone|leave\s+(my\s+)?details)\b', q))
+    is_booking = (any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in BOOKING_PHRASES) or bool(re.search(r'\b(wanna\s+book|want\s+to\s+book|book\s+(an?\s+)?appointment|make\s+an?\s+appointment|schedule\s+an?\s+appointment)\b', q))) and not is_callback
     has_booking_link = bool(BOOKING_URL and BOOKING_URL.strip())
     return {
         "emergency": is_emergency,
         "booking_intent": is_booking and not is_emergency,
+        "callback_intent": is_callback and not is_emergency,
+        "lead_intent": (is_booking or is_callback) and not is_emergency,
         "has_booking_link": has_booking_link,
     }
 
@@ -181,11 +192,11 @@ def get_context(search_query: str):
 
 
 EXTERNAL_TOPIC_RE = re.compile(
-    r'\b(invisalign|aligners?|braces?|whitening|bleach|bleaching|implant|implants|'
+    r'\b(braces?|bleach|bleaching|'
     r'veneer|veneers?|bonding|composite|crown|crowns?|bridge|dentures?|root\s+canal|'
-    r'extraction|extractions?|filling|fillings?|hygiene|hygienist|clean|cleaning|'
-    r'checkup|check-up|x-?rays?|botox|facial|sedation|teeth|tooth|'
-    r'price|prices|cost|costs|fee|fees|how\s+much|finance|financing|payment\s+plan|'
+    r'extraction|extractions?|filling|fillings?|hygiene|hygienist|'
+    r'x-?rays?|botox|facial|sedation|'
+    r'finance|financing|payment\s+plan|'
     r'dentist|doctor|dr\b|nurse|staff|'
     r'parking|park|children|child|kids|pregnant|nhs|insurance|cancel|cancellation)\b',
     re.IGNORECASE
@@ -207,6 +218,16 @@ def check_fast_path(question: str):
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to", "no bleeding", "not bleeding", "no swelling", "not swelling", "no pain"]):
             return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+
+    # Callback intent check
+    is_callback = any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in CALLBACK_PHRASES) or bool(re.search(r'\b(call\s*back|call\s+me(\s+back)?|request\s+a\s+call\s*back|speak\s+to\s+someone|leave\s+(my\s+)?details)\b', q))
+    if is_callback:
+        return "I've opened the callback request form below. Please enter your details and our team will get in touch shortly."
+
+    # Booking intent check (when asking to book)
+    is_booking = (any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in BOOKING_PHRASES) or bool(re.search(r'\b(wanna\s+book|want\s+to\s+book|book\s+(an?\s+)?appointment|make\s+an?\s+appointment|schedule\s+an?\s+appointment)\b', q))) and not is_callback
+    if is_booking and not any(w in q for w in ["what", "how", "link", "url", "where"]):
+        return "I've opened the booking form below. Please enter your details to arrange your visit."
 
     # 2. SMART RANKING CHECK (Only triggers if "best" AND "dentist/doctor/staff" are used together)
     rank_words = ["best", "top", "most famous", "recommended"]
@@ -251,12 +272,23 @@ def check_fast_path(question: str):
     if re.search(r'\b(booking\s+link|booking\s+url|book\s+online|how\s+to\s+book)\b', q):
         intents.add("booking_link")
 
-    # Broad Pricing
-    if re.search(r'\b(treatment\s+pricing|price\s+list|all\s+prices)\b', q):
+    # Broad Pricing / Specific Saved Prices
+    if re.search(r'\b(treatment\s+pricing|price\s+list|all\s+prices|pricing|prices|fees|fee\s+guide|cost\s+list|how\s+much\s+(are\s+treatments|do\s+treatments\s+cost|is\s+everything))\b', q):
         intents.add("broad_pricing")
+    elif re.search(r'\b(price|prices|cost|how\s+much)\b', q):
+        if re.search(r'\b(check-?up|exam)\b', q):
+            intents.add("pricing_checkup")
+        elif re.search(r'\b(invisalign|aligners?)\b', q):
+            intents.add("pricing_invisalign")
+        elif re.search(r'\b(implants?)\b', q):
+            intents.add("pricing_implants")
+        elif re.search(r'\b(whitening)\b', q):
+            intents.add("pricing_whitening")
+        elif not any(w in q for w in ["phone", "email", "address", "where", "location", "hours", "open"]):
+            intents.add("broad_pricing")
 
     # Emergency Info
-    if re.search(r'\b(emergency\s+dentist|dental\s+emergency)\b', q):
+    if re.search(r'\b(emergency|dental\s+emergency)\b', q):
         intents.add("emergency_info")
 
     if not intents:
@@ -291,13 +323,36 @@ def check_fast_path(question: str):
         return f"Our clinic is located at {CLINIC_ADDRESS}, and you can email us at {CLINIC_EMAIL}."
 
     if "location" in intents and "hours_weekday" in intents:
-        return f"Our clinic is located at {CLINIC_ADDRESS}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+        return f"Our clinic is located at {CLINIC_ADDRESS}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
 
     if "phone" in intents and "hours_weekday" in intents:
-        return f"You can call us on {CLINIC_PHONE}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+        return f"You can call us on {CLINIC_PHONE}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
 
     if "email" in intents and "hours_weekday" in intents:
-        return f"You can email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays."
+        return f"You can email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+
+    # Combinations with Pricing
+    if "broad_pricing" in intents and "hours_weekday" in intents:
+        return f"We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+
+    if "broad_pricing" in intents and "location" in intents:
+        return f"Our clinic is located at {CLINIC_ADDRESS}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+
+    if "broad_pricing" in intents and "phone" in intents:
+        return f"You can call us on {CLINIC_PHONE}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+
+    if "broad_pricing" in intents and "email" in intents:
+        return f"You can email us at {CLINIC_EMAIL}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+
+    # Combinations with Emergency
+    if "emergency_info" in intents and "phone" in intents:
+        return f"If this is a dental emergency, call the clinic immediately at {CLINIC_PHONE}. If you have trouble swallowing, breathing, or severe swelling, please call 999 or go to A&E immediately."
+
+    if "emergency_info" in intents and "location" in intents:
+        return f"Our clinic is located at {CLINIC_ADDRESS}. For emergencies, call the clinic at {CLINIC_PHONE} or call 999 immediately if severe."
+
+    if "emergency_info" in intents and "hours_weekday" in intents:
+        return f"We are open Monday to Friday 8:30 am to 5:30 pm. For out-of-hours emergencies, please call NHS 111. During clinic hours, call {CLINIC_PHONE} (or 999 if severe)."
 
     if "phone" in intents and "booking_link" in intents:
         return f"You can call us on {CLINIC_PHONE}. {BOOKING_RESPONSE}"
@@ -309,6 +364,14 @@ def check_fast_path(question: str):
     # "Single simple questions should still get the quick answer."
     if len(intents) == 1:
         single_key = next(iter(intents))
+        if single_key == "pricing_checkup":
+            return "A Dental Check-up is £80. Would you like to book an appointment?"
+        if single_key == "pricing_invisalign":
+            return "Invisalign starts from £1900. Would you like to book a consultation?"
+        if single_key == "pricing_implants":
+            return "Dental Implants are £3400. Would you like to book a consultation?"
+        if single_key == "pricing_whitening":
+            return "Teeth Whitening is £460 (Home kit: £460, In-office laser whitening: £630). Would you like to book an appointment?"
         if single_key in INSTANT_ANSWERS:
             return INSTANT_ANSWERS[single_key]["response"]
 
