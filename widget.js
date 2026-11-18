@@ -251,17 +251,9 @@
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
-        .lr-msg.lr-typing-bubble { padding: 12px 18px; display: flex; align-items: center; justify-content: center; width: fit-content; min-height: 40px; }
-
-        .lr-typing-dots { display: inline-flex; align-items: center; gap: 5px; }
-        .lr-typing-dots .lr-dot { width: 7px; height: 7px; background: #888; border-radius: 50%; display: inline-block; animation: lr-bounce 1.4s infinite ease-in-out both; }
-        .lr-typing-dots .lr-dot:nth-child(1) { animation-delay: -0.32s; }
-        .lr-typing-dots .lr-dot:nth-child(2) { animation-delay: -0.16s; }
-        .lr-typing-dots .lr-dot:nth-child(3) { animation-delay: 0s; }
-        @keyframes lr-bounce {
-            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-            40% { transform: scale(1); opacity: 1; }
-        }
+        .lr-msg.lr-typing-bubble { padding: 12px 16px; display: flex; align-items: center; justify-content: center; width: fit-content; }
+        .lr-luxury-thinking { font-size: 13px; color: #888; font-weight: 500; animation: lr-shimmer 1.5s infinite; }
+        @keyframes lr-shimmer { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
 
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
@@ -1009,7 +1001,7 @@
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
-        botDiv.innerHTML = '<div class="lr-typing-dots"><span class="lr-dot"></span><span class="lr-dot"></span><span class="lr-dot"></span></div>';
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
@@ -1271,7 +1263,7 @@
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
         botDiv.className = 'lr-msg bot lr-typing-bubble';
-        botDiv.innerHTML = '<div class="lr-typing-dots"><span class="lr-dot"></span><span class="lr-dot"></span><span class="lr-dot"></span></div>';
+        botDiv.innerHTML = '<div class="lr-luxury-thinking">Thinking...</div>';
         botRow.innerHTML = botAvatar;
         botRow.appendChild(botDiv);
         messages.appendChild(botRow);
