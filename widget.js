@@ -697,6 +697,15 @@
     }
 
     // ---------- SCROLL HELPERS ----------
+
+    // Returns true if the user is scrolled to within 150px of the bottom.
+    // Used to decide whether auto-scrolling is appropriate — if the user
+    // has intentionally scrolled up to read earlier messages, we leave them there.
+    function isUserNearBottom() {
+        const threshold = 150;
+        return (messages.scrollHeight - messages.scrollTop - messages.clientHeight) < threshold;
+    }
+
     function scrollToBottom(smooth = true) {
         requestAnimationFrame(() => {
             if (smooth) {
@@ -705,6 +714,13 @@
                 messages.scrollTop = messages.scrollHeight;
             }
         });
+    }
+
+    // Conditionally scroll to bottom — only if the user hasn't scrolled up.
+    function scrollToBottomIfNear(smooth = true) {
+        if (isUserNearBottom()) {
+            scrollToBottom(smooth);
+        }
     }
 
     function scrollMessageIntoView(msgRow) {
@@ -733,6 +749,13 @@
             }
             // If message is already fully in view (e.g. initial questions), no scrolling needed!
         });
+    }
+
+    // Conditionally scroll message into view — only if the user hasn't scrolled up.
+    function scrollMessageIntoViewIfNear(msgRow) {
+        if (isUserNearBottom()) {
+            scrollMessageIntoView(msgRow);
+        }
     }
 
     // ---------- MOBILE DETECTION & BODY SCROLL LOCK ----------
@@ -783,7 +806,7 @@
             win.style.bottom = 'auto';
             win.style.height = (vv.height - topGap) + 'px';
             win.style.maxHeight = 'none';
-            setTimeout(() => { scrollToBottom(false); }, 20);
+            setTimeout(() => { scrollToBottomIfNear(false); }, 20);
         } else {
             resetChatViewport();
         }
@@ -1082,7 +1105,7 @@
         actionButtons.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
-        setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottom(true); }, 100);
+        setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottomIfNear(true); }, 100);
     }
 
     function hideLeadForm() {
@@ -1376,7 +1399,7 @@
                             botDiv.innerHTML = '<div class="lr-msg-text" style="width: 100%; max-width: 100%;"><span class="lr-stream-text" style="white-space: pre-wrap; display: block; word-break: break-word;"></span></div>';
                             streamTextNode = botDiv.querySelector('.lr-stream-text');
                             isFirstChunk = false;
-                            scrollMessageIntoView(userRow);
+                            scrollMessageIntoViewIfNear(userRow);
                         }
                         accumulatedText += event.data;
                         textQueue.push(...event.data.split(''));
