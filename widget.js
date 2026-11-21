@@ -267,8 +267,23 @@
         .lr-msg a { color: ${ACCENT_COLOR}; text-decoration: underline; word-break: break-word; }
 
         .lr-msg.lr-typing-bubble { padding: 12px 16px; display: flex; align-items: center; justify-content: center; width: fit-content; }
-        .lr-luxury-thinking { font-size: 13px; color: #888; font-weight: 500; animation: lr-shimmer 1.5s infinite; }
-        @keyframes lr-shimmer { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
+        .lr-luxury-thinking {
+            font-size: 13.5px;
+            font-style: italic;
+            font-weight: 500;
+            color: ${ACCENT_COLOR};
+            animation: lrThinkingShimmer 1.5s infinite linear;
+            background: linear-gradient(90deg, ${ACCENT_COLOR} 0%, #ffffff 50%, ${ACCENT_COLOR} 100%);
+            background-size: 200% 100%;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: inline-block;
+        }
+        @keyframes lrThinkingShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
 
         .lr-msg-footer {
             position: absolute; right: 12px; bottom: 7px;
