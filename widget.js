@@ -1813,7 +1813,6 @@
                     typedTextSoFar += chars;
                     if (targetNode) {
                         targetNode.innerHTML = formatText(typedTextSoFar);
-                        scrollToBottomIfNear(false);
                     }
                 } else {
                     clearInterval(interval);
