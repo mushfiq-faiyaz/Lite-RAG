@@ -18,7 +18,20 @@
     let QUICK_ACTIONS = ["Treatment Pricing", "Emergency Dentist", "Opening Hours"];
     let WELCOME_MESSAGE = "Hi! Ask me anything about our treatments, prices or opening hours.";
     let INSTANT_ANSWERS = {};
-    let LEAD_FORM_TREATMENTS = [];
+    let LEAD_FORM_TREATMENTS = [
+        "General Check-up",
+        "Invisalign / Clear Aligners",
+        "Dental Implants",
+        "Teeth Whitening",
+        "Hygiene Appointment",
+        "Composite Bonding",
+        "Porcelain Veneers",
+        "Root Canal Treatment",
+        "Tooth Extraction",
+        "Facial Aesthetics",
+        "Emergency Appointment",
+        "Other"
+    ];
 
     const PRIMARY_COLOR = "#1A1A1A";
     const ACCENT_COLOR = "#C0A060";
@@ -140,7 +153,9 @@
             transition: opacity 0.25s ease, visibility 0s;
         }
         @media (min-width: 481px) {
-            #lr-backdrop { display: none !important; }
+            #lr-backdrop,
+            .lr-picker-backdrop,
+            .lr-picker-sheet { display: none !important; }
         }
 
         #lr-chat-window {
@@ -346,6 +361,234 @@
             background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
             background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer;
         }
+
+        /* ---------- TREATMENT CUSTOM PICKER ---------- */
+        .lr-treatment-picker-wrap {
+            position: relative;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .lr-treatment-trigger {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 10px 12px;
+            margin-bottom: 0 !important;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.9);
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .lr-treatment-trigger:focus,
+        .lr-treatment-trigger.lr-active {
+            border-color: ${ACCENT_COLOR};
+            box-shadow: 0 0 0 3px rgba(192, 160, 96, 0.15);
+            background: #ffffff;
+        }
+        .lr-treatment-label {
+            color: #1d1d1f;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding-right: 8px;
+            flex: 1;
+        }
+        .lr-treatment-label.lr-placeholder {
+            color: #888;
+            font-weight: normal;
+        }
+        .lr-treatment-chevron {
+            flex-shrink: 0;
+            transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .lr-treatment-trigger.lr-active .lr-treatment-chevron {
+            transform: rotate(180deg);
+            stroke: ${ACCENT_COLOR};
+        }
+
+        /* Desktop Dropdown */
+        .lr-desktop-treatment-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #ffffff;
+            border: 1.5px solid ${ACCENT_COLOR};
+            border-radius: 12px;
+            box-shadow: 0 12px 36px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06);
+            max-height: 220px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: none;
+            padding: 4px;
+            z-index: 120;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(192, 160, 96, 0.4) transparent;
+        }
+        .lr-desktop-treatment-dropdown::-webkit-scrollbar { width: 5px; }
+        .lr-desktop-treatment-dropdown::-webkit-scrollbar-track { background: transparent; }
+        .lr-desktop-treatment-dropdown::-webkit-scrollbar-thumb {
+            background-color: rgba(192, 160, 96, 0.4);
+            border-radius: 999px;
+        }
+        .lr-desktop-treatment-dropdown.lr-open {
+            display: block;
+            animation: lr-dropdownIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        @keyframes lr-dropdownIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Options inside both desktop and mobile */
+        .lr-treatment-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            color: #1d1d1f;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            transition: background-color 0.15s, color 0.15s;
+        }
+        .lr-treatment-option:hover {
+            background: rgba(192, 160, 96, 0.08);
+            color: #000;
+        }
+        .lr-treatment-option:active {
+            background: rgba(192, 160, 96, 0.14);
+        }
+        .lr-treatment-option.lr-selected {
+            background: rgba(192, 160, 96, 0.12);
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+        .lr-option-name {
+            flex: 1;
+            padding-right: 8px;
+        }
+        .lr-option-tick {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: ${ACCENT_COLOR};
+        }
+        .lr-treatment-option.lr-selected .lr-option-tick {
+            display: flex;
+        }
+
+        /* Mobile Picker Backdrop & Sheet */
+        .lr-picker-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            -webkit-backdrop-filter: blur(2px);
+            backdrop-filter: blur(2px);
+            z-index: 1000000;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+        }
+        .lr-picker-backdrop.lr-visible {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transition: opacity 0.25s ease, visibility 0s;
+        }
+
+        .lr-picker-sheet {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            width: 100vw;
+            background: #ffffff;
+            border-radius: 20px 20px 0 0;
+            border-top: 1.5px solid ${ACCENT_COLOR};
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.25);
+            z-index: 1000001;
+            max-height: 75vh;
+            max-height: 75dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateY(100%);
+            visibility: hidden;
+            transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s;
+        }
+        .lr-picker-sheet.lr-open {
+            transform: translateY(0);
+            visibility: visible;
+            transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+        }
+        .lr-picker-handle {
+            width: 38px;
+            height: 4px;
+            background: #e0e0e0;
+            border-radius: 2px;
+            margin: 8px auto 2px;
+            flex-shrink: 0;
+        }
+        .lr-picker-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 18px 12px;
+            border-bottom: 1px solid #f0f0f0;
+            flex-shrink: 0;
+        }
+        .lr-picker-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1d1d1f;
+        }
+        .lr-picker-close-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #888;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.15s;
+        }
+        .lr-picker-close-btn:hover {
+            background: rgba(0,0,0,0.06);
+        }
+        .lr-picker-sheet-list {
+            flex: 1;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 4px 0 16px;
+        }
+        .lr-picker-sheet-list .lr-treatment-option {
+            padding: 13px 18px;
+            font-size: 15px;
+            border-radius: 0;
+            border-bottom: 1px solid #f6f6f6;
+            min-height: 48px;
+        }
+        .lr-picker-sheet-list .lr-treatment-option:last-child {
+            border-bottom: none;
+        }
         
         /* FIXED: Textarea styling to hide ugly scrollbar and auto-grow cleanly */
         textarea.lr-lead-input {
@@ -496,6 +739,8 @@
             }
             .lr-bubble-text { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
             #lr-teaser-bubble::after { width: 8px; height: 8px; right: -5px; }
+            .lr-desktop-treatment-dropdown { display: none !important; }
+            .lr-treatment-trigger { font-size: 16px; }
         }
 
         /* ---------- REDUCED MOTION ---------- */
@@ -518,10 +763,19 @@
                 transition: opacity 0.2s ease, visibility 0.2s !important;
             }
             #lr-backdrop,
-            #lr-backdrop.lr-visible {
+            #lr-backdrop.lr-visible,
+            .lr-picker-backdrop,
+            .lr-picker-backdrop.lr-visible {
                 transition: opacity 0.2s ease, visibility 0s linear 0.2s !important;
             }
-            #lr-backdrop.lr-visible {
+            #lr-backdrop.lr-visible,
+            .lr-picker-backdrop.lr-visible {
+                transition: opacity 0.2s ease, visibility 0s !important;
+            }
+            .lr-desktop-treatment-dropdown,
+            .lr-picker-sheet,
+            .lr-picker-sheet.lr-open {
+                transform: none !important;
                 transition: opacity 0.2s ease, visibility 0s !important;
             }
             .lr-msg, .lr-lead-form, .lr-quick-actions { animation: none !important; }
@@ -555,9 +809,18 @@
                 <div class="lr-lead-form-subtitle">We'll get back to you as soon as possible.</div>
                 <input type="text" id="lr-lead-name" class="lr-lead-input" placeholder="First name" maxlength="80" autocomplete="given-name" />
                 <input type="text" id="lr-lead-contact" class="lr-lead-input" placeholder="Phone or email" maxlength="120" autocomplete="off" />
-                <select id="lr-lead-treatment" class="lr-lead-input">
-                    <option value="">Treatment (optional)</option>
-                </select>
+                <div class="lr-treatment-picker-wrap">
+                    <button type="button" id="lr-lead-treatment-btn" class="lr-lead-input lr-treatment-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Treatment (optional)">
+                        <span id="lr-lead-treatment-label" class="lr-treatment-label lr-placeholder">Treatment (optional)</span>
+                        <svg class="lr-treatment-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#888" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+                    <input type="hidden" id="lr-lead-treatment" value="" />
+                    <div id="lr-desktop-treatment-dropdown" class="lr-desktop-treatment-dropdown" role="listbox" aria-label="Select Treatment">
+                        <div id="lr-desktop-treatment-options" class="lr-treatment-options-container"></div>
+                    </div>
+                </div>
                 <textarea id="lr-lead-notes" class="lr-lead-input" placeholder="Anything else? (optional)" rows="2" maxlength="500"></textarea>
                 <label class="lr-lead-gdpr">
                     <input type="checkbox" id="lr-lead-consent" />
@@ -597,6 +860,15 @@
                 Confirm prices with clinic. AI assistant. Emergency? 999.
             </div>
         </div>
+        <div id="lr-mobile-picker-backdrop" class="lr-picker-backdrop"></div>
+        <div id="lr-mobile-picker-sheet" class="lr-picker-sheet" role="dialog" aria-modal="true" aria-label="Select Treatment">
+            <div class="lr-picker-handle"></div>
+            <div class="lr-picker-header">
+                <span class="lr-picker-title">Select Treatment</span>
+                <button type="button" id="lr-mobile-picker-close" class="lr-picker-close-btn" aria-label="Close">${iconXSmall}</button>
+            </div>
+            <div id="lr-mobile-treatment-options" class="lr-picker-sheet-list" role="listbox"></div>
+        </div>
     `;
     document.body.appendChild(container);
 
@@ -630,6 +902,225 @@
     const leadSubmitBtn = document.getElementById('lr-lead-submit');
     const leadCloseBtn = document.getElementById('lr-lead-close');
 
+    // Custom Treatment Picker Elements
+    const leadTreatmentTriggerBtn = document.getElementById('lr-lead-treatment-btn');
+    const leadTreatmentLabel = document.getElementById('lr-lead-treatment-label');
+    const desktopTreatmentDropdown = document.getElementById('lr-desktop-treatment-dropdown');
+    const desktopTreatmentOptions = document.getElementById('lr-desktop-treatment-options');
+    const mobilePickerBackdrop = document.getElementById('lr-mobile-picker-backdrop');
+    const mobilePickerSheet = document.getElementById('lr-mobile-picker-sheet');
+    const mobilePickerCloseBtn = document.getElementById('lr-mobile-picker-close');
+    const mobileTreatmentOptions = document.getElementById('lr-mobile-treatment-options');
+
+    const goldTickSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="${ACCENT_COLOR}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:block;"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function dismissKeyboard() {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        if (leadNameEl) leadNameEl.blur();
+        if (leadContactEl) leadContactEl.blur();
+        if (leadNotesEl) leadNotesEl.blur();
+        if (input) input.blur();
+    }
+
+    function selectTreatment(val) {
+        leadTreatmentEl.value = val || "";
+        if (val) {
+            leadTreatmentLabel.textContent = val;
+            leadTreatmentLabel.classList.remove('lr-placeholder');
+        } else {
+            leadTreatmentLabel.textContent = "Treatment (optional)";
+            leadTreatmentLabel.classList.add('lr-placeholder');
+        }
+
+        // Update selected class and ticks
+        const allOptions = document.querySelectorAll('.lr-treatment-option');
+        allOptions.forEach(opt => {
+            const optVal = opt.getAttribute('data-value') || "";
+            const isMatch = optVal === (val || "");
+            if (isMatch) {
+                opt.classList.add('lr-selected');
+                opt.setAttribute('aria-selected', 'true');
+            } else {
+                opt.classList.remove('lr-selected');
+                opt.setAttribute('aria-selected', 'false');
+            }
+        });
+
+        closeTreatmentPicker();
+    }
+
+    function resetTreatmentPicker() {
+        selectTreatment("");
+    }
+
+    function alignMobileSheet() {
+        if (!isMobileView()) return;
+        if (!mobilePickerSheet || !mobilePickerSheet.classList.contains('lr-open')) return;
+        if (window.visualViewport) {
+            const vv = window.visualViewport;
+            const bottomGap = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+            mobilePickerSheet.style.bottom = bottomGap + 'px';
+        } else {
+            mobilePickerSheet.style.bottom = '0px';
+        }
+    }
+
+    function openTreatmentPicker() {
+        // Keyboard should never cover it: dismiss virtual keyboard immediately
+        dismissKeyboard();
+        resetChatViewport();
+
+        leadTreatmentTriggerBtn.classList.add('lr-active');
+        leadTreatmentTriggerBtn.setAttribute('aria-expanded', 'true');
+
+        if (isMobileView()) {
+            mobilePickerBackdrop.classList.add('lr-visible');
+            mobilePickerSheet.classList.add('lr-open');
+            alignMobileSheet();
+            const selectedOpt = mobileTreatmentOptions ? mobileTreatmentOptions.querySelector('.lr-treatment-option.lr-selected') : null;
+            if (selectedOpt) {
+                setTimeout(() => {
+                    try { selectedOpt.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+                }, 60);
+            }
+        } else {
+            desktopTreatmentDropdown.classList.add('lr-open');
+            const selectedOpt = desktopTreatmentOptions ? desktopTreatmentOptions.querySelector('.lr-treatment-option.lr-selected') : null;
+            if (selectedOpt) {
+                setTimeout(() => {
+                    try { selectedOpt.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+                }, 60);
+            }
+        }
+    }
+
+    function closeTreatmentPicker() {
+        if (leadTreatmentTriggerBtn) {
+            leadTreatmentTriggerBtn.classList.remove('lr-active');
+            leadTreatmentTriggerBtn.setAttribute('aria-expanded', 'false');
+        }
+        if (desktopTreatmentDropdown) desktopTreatmentDropdown.classList.remove('lr-open');
+        if (mobilePickerSheet) mobilePickerSheet.classList.remove('lr-open');
+        if (mobilePickerBackdrop) mobilePickerBackdrop.classList.remove('lr-visible');
+    }
+
+    function toggleTreatmentPicker() {
+        const isDesktopOpen = desktopTreatmentDropdown && desktopTreatmentDropdown.classList.contains('lr-open');
+        const isMobileOpen = mobilePickerSheet && mobilePickerSheet.classList.contains('lr-open');
+        if (isDesktopOpen || isMobileOpen) {
+            closeTreatmentPicker();
+        } else {
+            openTreatmentPicker();
+        }
+    }
+
+    function populateTreatmentDropdown() {
+        const items = [
+            { label: "Treatment (optional)", value: "" },
+            ...LEAD_FORM_TREATMENTS.map(t => ({ label: t, value: t }))
+        ];
+
+        const currentVal = leadTreatmentEl ? (leadTreatmentEl.value || "") : "";
+
+        function createOptionHtml(item) {
+            const isSelected = item.value === currentVal;
+            return `
+                <div class="lr-treatment-option ${isSelected ? 'lr-selected' : ''}" data-value="${escapeHtml(item.value)}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" tabindex="0">
+                    <span class="lr-option-name">${escapeHtml(item.label)}</span>
+                    <span class="lr-option-tick">${goldTickSvg}</span>
+                </div>
+            `;
+        }
+
+        const optionsHtml = items.map(createOptionHtml).join('');
+        if (desktopTreatmentOptions) desktopTreatmentOptions.innerHTML = optionsHtml;
+        if (mobileTreatmentOptions) mobileTreatmentOptions.innerHTML = optionsHtml;
+
+        const bindOptions = (container) => {
+            if (!container) return;
+            container.querySelectorAll('.lr-treatment-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const val = opt.getAttribute('data-value') || "";
+                    selectTreatment(val);
+                });
+                opt.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const val = opt.getAttribute('data-value') || "";
+                        selectTreatment(val);
+                    }
+                });
+            });
+        };
+
+        bindOptions(desktopTreatmentOptions);
+        bindOptions(mobileTreatmentOptions);
+    }
+
+    if (leadTreatmentTriggerBtn) {
+        leadTreatmentTriggerBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleTreatmentPicker();
+        });
+    }
+
+    if (mobilePickerCloseBtn) {
+        mobilePickerCloseBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            closeTreatmentPicker();
+        });
+    }
+
+    if (mobilePickerBackdrop) {
+        mobilePickerBackdrop.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            closeTreatmentPicker();
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!desktopTreatmentDropdown || !desktopTreatmentDropdown.classList.contains('lr-open')) return;
+        if (!desktopTreatmentDropdown.contains(e.target) && !leadTreatmentTriggerBtn.contains(e.target)) {
+            closeTreatmentPicker();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeTreatmentPicker();
+        }
+    });
+
+    if (leadNameEl) leadNameEl.addEventListener('focus', closeTreatmentPicker);
+    if (leadContactEl) leadContactEl.addEventListener('focus', closeTreatmentPicker);
+    if (leadNotesEl) leadNotesEl.addEventListener('focus', closeTreatmentPicker);
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', alignMobileSheet);
+        window.visualViewport.addEventListener('scroll', alignMobileSheet);
+    }
+
+    // Populate treatment options immediately with default list
+    populateTreatmentDropdown();
+
     let isOpen = false;
     let _maxVvHeight = 0;
     demoWarning.style.display = "block";
@@ -652,16 +1143,6 @@
             }
         })
         .catch(err => console.log("Using default config", err));
-
-    function populateTreatmentDropdown() {
-        leadTreatmentEl.innerHTML = '<option value="">Treatment (optional)</option>';
-        LEAD_FORM_TREATMENTS.forEach(t => {
-            const opt = document.createElement('option');
-            opt.value = t;
-            opt.textContent = t;
-            leadTreatmentEl.appendChild(opt);
-        });
-    }
 
     // Auto-resize function for the lead notes textarea (like the chat input)
     leadNotesEl.addEventListener('input', function() {
@@ -891,6 +1372,7 @@
     function closeChat() {
         if (!isOpen) return;
         isOpen = false;
+        closeTreatmentPicker();
         win.classList.remove('lr-open');
         btn.classList.remove('lr-hidden');
 
@@ -1109,6 +1591,7 @@
     }
 
     function hideLeadForm() {
+        closeTreatmentPicker();
         leadForm.classList.remove('lr-visible');
         actionButtons.style.display = 'flex';
         inputArea.style.display = 'flex';
@@ -1162,7 +1645,7 @@
             scrollToBottom(true);
             leadNameEl.value = "";
             leadContactEl.value = "";
-            leadTreatmentEl.value = "";
+            resetTreatmentPicker();
             leadNotesEl.value = "";
             leadNotesEl.style.height = '60px'; // Reset textarea height
             leadConsentEl.checked = false;
@@ -1258,6 +1741,7 @@
         callbackOffered = false;
         chatLog = []; conversationHistory = []; sessionCount = 0; isTypingGreeting = false;
         leadSubmitted = false; hideLeadForm(); leaveDetailsBtn.style.display = '';
+        resetTreatmentPicker();
         loadChat();
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);

@@ -75,11 +75,23 @@ _vocab = set()
 
 try:
     _client = chromadb.PersistentClient(path=DB_DIR)
-    _collection = _client.get_collection(name=COLLECTION_NAME)
-    _all_results = _collection.get()
-    _all_docs = _all_results['documents']
-    _all_metadatas = _all_results['metadatas']
-    _all_ids = _all_results['ids']
+    try:
+        _collection = _client.get_collection(name=COLLECTION_NAME)
+        _all_results = _collection.get()
+        _all_docs = _all_results['documents']
+        _all_metadatas = _all_results['metadatas']
+        _all_ids = _all_results['ids']
+    except Exception:
+        _all_docs = []
+
+    if not _all_docs:
+        from ingest import build_knowledge_base
+        build_knowledge_base()
+        _collection = _client.get_collection(name=COLLECTION_NAME)
+        _all_results = _collection.get()
+        _all_docs = _all_results['documents']
+        _all_metadatas = _all_results['metadatas']
+        _all_ids = _all_results['ids']
 
     _tokenized_corpus = [doc.lower().split(" ") for doc in _all_docs]
     _bm25 = BM25Okapi(_tokenized_corpus)
@@ -111,11 +123,12 @@ def fix_typos(text):
     for w in words:
         clean_w = re.sub(r'[^\w]', '', w.lower())
         if len(clean_w) > 4 and clean_w not in _vocab:
-            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.85)
+            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.8)
             if matches: fixed_words.append(matches[0] + (w[-1] if not w[-1].isalnum() else ""))
             else: fixed_words.append(w)
         else: fixed_words.append(w)
-    return " ".join(fixed_words)
+    result = " ".join(fixed_words)
+    return re.sub(r'\s+([?.!,;:])', r'\1', result)
 
 
 def normalize_hyphens(text):
@@ -195,6 +208,7 @@ EXTERNAL_TOPIC_RE = re.compile(
     r'\b(braces?|bleach|bleaching|'
     r'veneer|veneers?|bonding|composite|crown|crowns?|bridge|dentures?|root\s+canal|'
     r'extraction|extractions?|filling|fillings?|hygiene|hygienist|'
+    r'implants?|impants?|inplants?|invisalign|aligners?|whitening|'
     r'x-?rays?|botox|facial|sedation|'
     r'finance|financing|payment\s+plan|'
     r'dentist|doctor|dr\b|nurse|staff|'
@@ -280,12 +294,14 @@ def check_fast_path(question: str):
             intents.add("pricing_checkup")
         elif re.search(r'\b(invisalign|aligners?)\b', q):
             intents.add("pricing_invisalign")
-        elif re.search(r'\b(implants?)\b', q):
+        elif re.search(r'\b(implants?|impants?|inplants?)\b', q):
             intents.add("pricing_implants")
         elif re.search(r'\b(whitening)\b', q):
             intents.add("pricing_whitening")
         elif not any(w in q for w in ["phone", "email", "address", "where", "location", "hours", "open"]):
-            intents.add("broad_pricing")
+            tokens = [t for t in re.findall(r'\b\w+\b', q) if t not in ["what", "are", "is", "your", "the", "for", "price", "prices", "cost", "costs", "how", "much", "tell", "me", "about", "a", "an", "do", "you", "have", "can", "i", "get"]]
+            if not tokens:
+                intents.add("broad_pricing")
 
     # Emergency Info
     if re.search(r'\b(emergency|dental\s+emergency)\b', q):
@@ -384,7 +400,9 @@ def ask_bot(question: str, history: list = None, callback_offered: bool = False)
     if is_blocked(question):
         return {"answer": SAFE_REPLY, "sources": [], "meta": meta}
 
-    fast_answer = check_fast_path(question)
+    fixed_question = fix_typos(normalize_hyphens(question))
+
+    fast_answer = check_fast_path(fixed_question)
     if fast_answer:
         return {"answer": fast_answer, "sources": [], "meta": meta}
 
@@ -393,7 +411,6 @@ def ask_bot(question: str, history: list = None, callback_offered: bool = False)
     can_offer_callback = (not callback_offered) and not any(CALLBACK_OFFER_MSG in m.get("content", "") for m in history)
     fallback_answer = CALLBACK_OFFER_MSG if can_offer_callback else FALLBACK_MSG
 
-    fixed_question = fix_typos(normalize_hyphens(question))
     cache_key = fixed_question.lower().strip()
 
     if cache_key in _response_cache:
@@ -454,7 +471,9 @@ def stream_bot(question: str, history: list = None, callback_offered: bool = Fal
             yield {"type": "token", "data": SAFE_REPLY}
             return
 
-        fast_answer = check_fast_path(question)
+        fixed_question = fix_typos(normalize_hyphens(question))
+
+        fast_answer = check_fast_path(fixed_question)
         if fast_answer:
             yield {"type": "sources", "data": []}
             yield {"type": "token", "data": fast_answer}
@@ -463,7 +482,6 @@ def stream_bot(question: str, history: list = None, callback_offered: bool = Fal
         can_offer_callback = (not callback_offered) and not any(CALLBACK_OFFER_MSG in m.get("content", "") for m in history)
         fallback_answer = CALLBACK_OFFER_MSG if can_offer_callback else FALLBACK_MSG
 
-        fixed_question = fix_typos(normalize_hyphens(question))
         cache_key = fixed_question.lower().strip()
 
         if cache_key in _response_cache:
