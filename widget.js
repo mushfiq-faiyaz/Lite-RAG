@@ -1442,20 +1442,21 @@
         if (!text) return "";
         let cleanText = text.replace(/<[^>]*>?/gm, function(match) { if (match.includes('<li>')) return '- '; return ''; });
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        html = html.replace(/([£$€]\s?[\d,]+(?:\.\d{2})?)/g, '<strong>$1</strong>');
+        html = html.replace(/\[([^\]]+)\]\(([^)]*)\)?/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        html = html.replace(/^\s*[-*•]\s*(.*)$/gm, "<li>$1</li>");
+        html = html.replace(/([£$€]\s?[\d,]+(?:\.\d{1,2})?)/g, '<strong>$1</strong>');
         html = html.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<strong>$1</strong>');
         html = html.replace(/\b(0\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4})\b/g, '<strong>$1</strong>');
-        html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-        html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-        html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
-        html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
+        html = html.replace(/\*\*([^*]+)(?:\*\*|$)/g, "<strong>$1</strong>");
+        html = html.replace(/(?:^|[^\*])\*([^*]+)(?:\*|$)/g, "<em>$1</em>");
+        html = html.replace(/<strong><strong>(.*?)<\/strong><\/strong>/g, '<strong>$1</strong>');
         html = html.replace(/\n/g, "<br>");
         html = html.replace(/(<br>){2,}/g, "<br>");
-        html = html.replace(/<\/li><br><li>/g, "</li><li>");
+        html = html.replace(/<\/li>\s*(?:<br>\s*)*<li>/g, "</li><li>");
+        html = html.replace(/<li><\/li>/g, "<li>&#8203;</li>");
         html = html.replace(/(?:<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
-        html = html.replace(/<br><\/ul>/g, "</ul>");
-        html = html.replace(/<ul><br>/g, "<ul>");
-        html = html.replace(/<li><\/li>/g, "");
+        html = html.replace(/(?:<br>\s*)*<ul>/g, "<ul>");
+        html = html.replace(/<\/ul>(?:\s*<br>)*/g, "</ul><br>");
         return html;
     }
 
@@ -1801,6 +1802,7 @@
         let isTypingAnimationActive = false;
         let streamDone = false;
         let streamTextNode = null;
+        let typedTextSoFar = "";
 
         function startTypewriter(targetNode) {
             if (isTypingAnimationActive) return;
@@ -1808,7 +1810,11 @@
             const interval = setInterval(() => {
                 if (textQueue.length > 0) {
                     const chars = textQueue.splice(0, 2).join('');
-                    if (targetNode) targetNode.textContent += chars;
+                    typedTextSoFar += chars;
+                    if (targetNode) {
+                        targetNode.innerHTML = formatText(typedTextSoFar);
+                        scrollToBottomIfNear(false);
+                    }
                 } else {
                     clearInterval(interval);
                     isTypingAnimationActive = false;
@@ -1895,8 +1901,8 @@
                     else if (event.type === "token") {
                         if (isFirstChunk) {
                             botDiv.classList.remove('lr-typing-bubble');
-                            botDiv.innerHTML = '<div class="lr-msg-text" style="width: 100%; max-width: 100%;"><span class="lr-stream-text" style="white-space: pre-wrap; display: block; word-break: break-word;"></span></div>';
-                            streamTextNode = botDiv.querySelector('.lr-stream-text');
+                            botDiv.innerHTML = '<div class="lr-msg-text" style="width: 100%; max-width: 100%;"></div>';
+                            streamTextNode = botDiv.querySelector('.lr-msg-text');
                             isFirstChunk = false;
                             scrollMessageIntoViewIfNear(userRow);
                         }
