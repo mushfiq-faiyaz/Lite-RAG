@@ -67,10 +67,12 @@ ALLOWED_ORIGINS = (
     if _raw.strip()
     else ["http://localhost:8000", "http://127.0.0.1:8000"]
 )
+_LOCAL_ORIGIN_REGEX = None if _raw.strip() else r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^null$"
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=_LOCAL_ORIGIN_REGEX,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-Dashboard-Token"],
 )
