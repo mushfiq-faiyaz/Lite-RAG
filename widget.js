@@ -37,9 +37,24 @@
     const ACCENT_COLOR = "#C0A060";
     const IS_DEMO = false;
 
+    const CHAT_LOG_KEY = "ranfie_chat_log";
+    const CALLBACK_OFFERED_KEY = "ranfie_callback_offered";
+    const LEAD_SUBMITTED_KEY = "ranfie_lead_submitted";
+    const CHAT_OPEN_KEY = "ranfie_chat_open";
+
+    function safeGet(store, key) {
+        try { return store.getItem(key); } catch (e) { return null; }
+    }
+    function safeSet(store, key, val) {
+        try { store.setItem(key, val); } catch (e) {}
+    }
+    function safeRemove(store, key) {
+        try { store.removeItem(key); } catch (e) {}
+    }
+
     const TERMS_URL = "https://your-terms-link.com";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
-    let callbackOffered = sessionStorage.getItem("ranfie_callback_offered") === "true";
+    let callbackOffered = safeGet(localStorage, CALLBACK_OFFERED_KEY) === "true";
 
     const MAX_SESSION_LIMIT = 12;
     const MAX_DAILY_LIMIT = 8;
@@ -48,7 +63,11 @@
     let chatLog = [];
     let conversationHistory = [];
     let isTypingGreeting = false;
-    let leadSubmitted = false;
+    let leadSubmitted = safeGet(localStorage, LEAD_SUBMITTED_KEY) === "true";
+    let isGenerating = false;
+    let messageQueue = [];
+    let activeAbortController = null;
+    let generationEpoch = 0;
 
     const iconChat = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:24px; height:24px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
     const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:20px; height:20px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
@@ -692,6 +711,18 @@
         }
         #lr-send:active { transform: scale(0.9); opacity: 0.8; }
         #lr-send:disabled { opacity: 0.4; cursor: not-allowed; }
+        .lr-msg-error { color: #dc2626; }
+        #lr-queue-indicator {
+            display: none; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 6px 14px; background: #faf6ee; border-top: 1px solid #efe6d4;
+            font-size: 12px; color: #5c4b26; flex-shrink: 0;
+        }
+        #lr-queue-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        #lr-queue-clear {
+            background: none; border: none; color: #8c7340; cursor: pointer;
+            font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+        }
+        #lr-queue-clear:hover { background: rgba(192, 160, 96, 0.15); }
 
         #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; flex-shrink: 0; }
         .lr-warning-text { color: #888; font-weight: 600; }
@@ -867,6 +898,10 @@
                 <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Request a callback</button>
                 <button class="lr-action-btn lr-btn-book" id="btn-book-appointment">Book Appointment</button>
             </div>
+            <div id="lr-queue-indicator">
+                <span id="lr-queue-text"></span>
+                <button type="button" id="lr-queue-clear" title="Cancel queued">Cancel</button>
+            </div>
             <div id="lr-input-area">
                 <textarea id="lr-input" class="lr-untapped" placeholder="Ask me anything..." rows="1"></textarea>
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
@@ -901,6 +936,9 @@
     const bookApptBtn = document.getElementById('btn-book-appointment');
     const legalContainer = document.getElementById('lr-legal-container');
     const actionButtons = document.getElementById('lr-action-buttons');
+    const queueIndicator = document.getElementById('lr-queue-indicator');
+    const queueTextEl = document.getElementById('lr-queue-text');
+    const queueClearBtn = document.getElementById('lr-queue-clear');
     const inputArea = document.getElementById('lr-input-area');
     const demoWarning = document.getElementById('lr-demo-warning');
     const confirmModal = document.getElementById('lr-confirm-modal');
@@ -1171,11 +1209,12 @@
         }
     });
 
-    function checkLimits() {
+    function checkLimits(pendingCount = 0) {
         const today = new Date().toISOString().split('T')[0];
-        let limitData = JSON.parse(localStorage.getItem("ranfie_limit_data") || "{}");
-        if (limitData.date !== today) { limitData = { date: today, count: 0 }; localStorage.setItem("ranfie_limit_data", JSON.stringify(limitData)); }
-        if (limitData.count >= MAX_DAILY_LIMIT || sessionCount >= MAX_SESSION_LIMIT) {
+        let limitData = {};
+        try { limitData = JSON.parse(safeGet(localStorage, "ranfie_limit_data") || "{}"); } catch (e) { limitData = {}; }
+        if (limitData.date !== today) { limitData = { date: today, count: 0 }; safeSet(localStorage, "ranfie_limit_data", JSON.stringify(limitData)); }
+        if ((limitData.count || 0) + pendingCount >= MAX_DAILY_LIMIT || sessionCount + pendingCount >= MAX_SESSION_LIMIT) {
             input.disabled = true; sendBtn.disabled = true;
             input.placeholder = "Limit reached. Please call the clinic.";
             return false;
@@ -1186,9 +1225,10 @@
     function incrementLimits() {
         sessionCount++;
         const today = new Date().toISOString().split('T')[0];
-        let limitData = JSON.parse(localStorage.getItem("ranfie_limit_data") || "{}");
+        let limitData = {};
+        try { limitData = JSON.parse(safeGet(localStorage, "ranfie_limit_data") || "{}"); } catch (e) { limitData = {}; }
         limitData.count = (limitData.count || 0) + 1;
-        localStorage.setItem("ranfie_limit_data", JSON.stringify(limitData));
+        safeSet(localStorage, "ranfie_limit_data", JSON.stringify(limitData));
         checkLimits();
     }
 
@@ -1362,6 +1402,7 @@
         dismissBubble();
         sessionStorage.setItem(BUBBLE_SHOWN_KEY, "true");
         isOpen = true;
+        safeSet(sessionStorage, CHAT_OPEN_KEY, "true");
         win.classList.add('lr-open');
         btn.classList.add('lr-hidden');
 
@@ -1370,9 +1411,9 @@
             backdrop.classList.add('lr-visible');
         }
 
-        const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
-        const saved = sessionStorage.getItem("ranfie_chat_log");
-        if (isAgreed && !saved && !isTypingGreeting) {
+        const isAgreed = safeGet(localStorage, "ranfie_agreed") === "true";
+        const hasAssistantMsg = chatLog.some(m => m.role === 'assistant');
+        if (isAgreed && !hasAssistantMsg && !isTypingGreeting) {
             isTypingGreeting = true;
             simulateBotTyping(WELCOME_MESSAGE, true);
         }
@@ -1387,6 +1428,7 @@
     function closeChat() {
         if (!isOpen) return;
         isOpen = false;
+        safeSet(sessionStorage, CHAT_OPEN_KEY, "false");
         closeTreatmentPicker();
         win.classList.remove('lr-open');
         btn.classList.remove('lr-hidden');
@@ -1460,9 +1502,9 @@
         return html;
     }
 
-    function buildBubbleInner(role, text, time, sources, hasCallbackOffer = false) {
+    function buildBubbleInner(role, text, time, sources, hasCallbackOffer = false, isError = false) {
         const hasSrc = role === 'bot' && sources && sources.length > 0;
-        let html = `<div class="lr-msg-text">${formatText(text)}`;
+        let html = `<div class="lr-msg-text${isError ? ' lr-msg-error' : ''}">${formatText(text)}`;
         if (hasCallbackOffer) {
             html += `<div class="lr-callback-offer"><button type="button" class="lr-callback-offer-btn">Request a callback</button></div>`;
         }
@@ -1479,7 +1521,7 @@
         return html;
     }
 
-    function renderMessage(role, text, time, sources = [], hasCallbackOffer = false) {
+    function renderMessage(role, text, time, sources = [], hasCallbackOffer = false, isError = false) {
         if (role === 'system') {
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
@@ -1490,7 +1532,7 @@
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
         const avatar = role === 'user' ? '' : botAvatar;
-        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources, hasCallbackOffer)}</div>`;
+        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources, hasCallbackOffer, isError)}</div>`;
         messages.appendChild(row);
 
         if (hasCallbackOffer) {
@@ -1502,7 +1544,13 @@
         return row;
     }
 
-    function saveChat() { sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog)); }
+    function saveChat() { safeSet(localStorage, CHAT_LOG_KEY, JSON.stringify(chatLog)); }
+
+    function rebuildConversationHistory() {
+        conversationHistory = chatLog
+            .filter(m => m.role !== 'system' && !m.isError)
+            .map(msg => ({ role: msg.role, content: msg.content }));
+    }
 
     const svgIcons = {
         "book appointment": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
@@ -1512,11 +1560,65 @@
         "default": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`
     };
 
+    function renderQuickActions() {
+        if (QUICK_ACTIONS.length === 0 || document.getElementById('lr-initial-chips')) return;
+        const chipsRow = document.createElement('div');
+        chipsRow.className = 'lr-quick-actions';
+        chipsRow.id = 'lr-initial-chips';
+        QUICK_ACTIONS.forEach((action) => {
+            const chip = document.createElement('button');
+            chip.className = 'lr-action-chip';
+            const lowerAction = action.toLowerCase();
+            const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
+            chip.innerHTML = `${iconSvg} <span>${action}</span>`;
+            chip.onclick = () => {
+                const existingChips = document.getElementById('lr-initial-chips');
+                if (existingChips) existingChips.remove();
+                let instantResponse = null;
+                if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
+                    for (const key in INSTANT_ANSWERS) {
+                        const data = INSTANT_ANSWERS[key];
+                        if (data.keywords.some(kw => lowerAction.includes(kw))) { instantResponse = data.response; break; }
+                    }
+                }
+                if (lowerAction.includes("book appointment")) {
+                    if (BOOKING_URL && BOOKING_URL.trim() !== "") {
+                        instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
+                    } else {
+                        instantResponse = "Please fill in your details in the form to book your visit.";
+                        showLeadForm("Book your visit");
+                    }
+                } else if (!instantResponse) {
+                    if (lowerAction.includes("treatment pricing")) instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
+                    else if (lowerAction.includes("emergency dentist")) instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678.";
+                    else if (lowerAction.includes("opening hours")) instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
+                }
+                if (instantResponse) {
+                    const t = getTime();
+                    const userRow = renderMessage('user', action, t);
+                    chatLog.push({ role: 'user', content: action, time: t });
+                    const bt = getTime();
+                    renderMessage('bot', instantResponse, bt);
+                    chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
+                    saveChat();
+                    rebuildConversationHistory();
+                    scrollMessageIntoView(userRow);
+                    incrementLimits();
+                } else {
+                    input.value = action;
+                    sendMessage();
+                }
+            };
+            chipsRow.appendChild(chip);
+        });
+        messages.appendChild(chipsRow);
+    }
+
     function simulateBotTyping(text, showQuickActions = false) {
         const timeNow = getTime();
         chatLog.push({ role: 'assistant', content: text, time: timeNow });
         saveChat();
-        conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+        rebuildConversationHistory();
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
         const botDiv = document.createElement('div');
@@ -1529,57 +1631,7 @@
         setTimeout(() => {
             botDiv.classList.remove('lr-typing-bubble');
             botDiv.innerHTML = buildBubbleInner('bot', text, timeNow, []);
-            if (showQuickActions && QUICK_ACTIONS.length > 0) {
-                const chipsRow = document.createElement('div');
-                chipsRow.className = 'lr-quick-actions';
-                chipsRow.id = 'lr-initial-chips';
-                QUICK_ACTIONS.forEach((action) => {
-                    const chip = document.createElement('button');
-                    chip.className = 'lr-action-chip';
-                    const lowerAction = action.toLowerCase();
-                    const iconSvg = svgIcons[lowerAction] || svgIcons["default"];
-                    chip.innerHTML = `${iconSvg} <span>${action}</span>`;
-                    chip.onclick = () => {
-                        const existingChips = document.getElementById('lr-initial-chips');
-                        if (existingChips) existingChips.remove();
-                        let instantResponse = null;
-                        if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
-                            for (const key in INSTANT_ANSWERS) {
-                                const data = INSTANT_ANSWERS[key];
-                                if (data.keywords.some(kw => lowerAction.includes(kw))) { instantResponse = data.response; break; }
-                            }
-                        }
-                        if (lowerAction.includes("book appointment")) {
-                            if (BOOKING_URL && BOOKING_URL.trim() !== "") {
-                                instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
-                            } else {
-                                instantResponse = "Please fill in your details in the form to book your visit.";
-                                showLeadForm("Book your visit");
-                            }
-                        } else if (!instantResponse) {
-                            if (lowerAction.includes("treatment pricing")) instantResponse = "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide.";
-                            else if (lowerAction.includes("emergency dentist")) instantResponse = "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678.";
-                            else if (lowerAction.includes("opening hours")) instantResponse = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays.";
-                        }
-                        if (instantResponse) {
-                            const t = getTime();
-                            const userRow = renderMessage('user', action, t);
-                            chatLog.push({ role: 'user', content: action, time: t });
-                            const bt = getTime();
-                            const botRow = renderMessage('bot', instantResponse, bt);
-                            chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
-                            saveChat();
-                            scrollMessageIntoView(userRow);
-                            incrementLimits();
-                        } else {
-                            input.value = action;
-                            sendMessage();
-                        }
-                    };
-                    chipsRow.appendChild(chip);
-                });
-                messages.appendChild(chipsRow);
-            }
+            if (showQuickActions) renderQuickActions();
         }, 300);
     }
 
@@ -1651,6 +1703,7 @@
                 return;
             }
             leadSubmitted = true;
+            safeSet(localStorage, LEAD_SUBMITTED_KEY, "true");
             hideLeadForm();
             leaveDetailsBtn.style.display = 'none';
             const t = getTime();
@@ -1686,25 +1739,63 @@
         input.addEventListener('pointerdown', clearInputHighlight, { once: true });
     }
 
+    function updateQueueIndicator() {
+        if (!queueIndicator || !queueTextEl) return;
+        if (messageQueue.length === 0) {
+            queueIndicator.style.display = 'none';
+            queueTextEl.textContent = '';
+            return;
+        }
+        queueIndicator.style.display = 'flex';
+        if (messageQueue.length === 1) {
+            queueTextEl.textContent = `Queued: "${messageQueue[0]}"`;
+        } else {
+            queueTextEl.textContent = `Queued (${messageQueue.length}): "${messageQueue[0]}"`;
+        }
+    }
+
+    if (queueClearBtn) {
+        queueClearBtn.onclick = () => {
+            messageQueue = [];
+            updateQueueIndicator();
+            checkLimits();
+        };
+    }
+
     function loadChat() {
         messages.innerHTML = "";
-        const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
-        const saved = sessionStorage.getItem("ranfie_chat_log");
+        const isAgreed = safeGet(localStorage, "ranfie_agreed") === "true";
+        const saved = safeGet(localStorage, CHAT_LOG_KEY);
         if (!isAgreed) {
             input.disabled = true; sendBtn.disabled = true;
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
+            chatLog = [];
+            conversationHistory = [];
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
             inputArea.style.display = "flex";
             input.disabled = false; sendBtn.disabled = false;
+            if (leadSubmitted) {
+                leaveDetailsBtn.style.display = 'none';
+            }
+            let parsedLog = null;
             if (saved) {
-                chatLog = JSON.parse(saved);
-                conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) parsedLog = parsed;
+                } catch (e) { parsedLog = null; }
+            }
+            if (parsedLog) {
+                chatLog = parsedLog;
+                rebuildConversationHistory();
                 sessionCount = chatLog.filter(m => m.role === 'user').length;
-                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted));
+                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted, Boolean(msg.isError)));
+                if (!chatLog.some(m => m.role === 'user') && chatLog.some(m => m.role === 'assistant')) {
+                    renderQuickActions();
+                }
                 scrollToBottom(false);
                 checkLimits();
                 if (chatLog.some(m => m.role === 'user')) {
@@ -1718,6 +1809,7 @@
                 const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
                 chatLog = [];
                 chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+                saveChat();
                 renderMessage('system', systemMsg, timeNow);
                 checkLimits();
                 setupInputHighlight();
@@ -1726,7 +1818,7 @@
     }
 
     document.getElementById('lr-inline-agree-btn').onclick = () => {
-        localStorage.setItem("ranfie_agreed", "true");
+        safeSet(localStorage, "ranfie_agreed", "true");
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
@@ -1737,6 +1829,7 @@
         messages.innerHTML = "";
         chatLog = [];
         chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
+        saveChat();
         renderMessage('system', systemMsg, timeNow);
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);
@@ -1745,6 +1838,9 @@
     };
 
     loadChat();
+    if (safeGet(sessionStorage, CHAT_OPEN_KEY) === "true") {
+        openChat();
+    }
     initTeaserBubble();
 
     resetBtn.onclick = () => { confirmModal.style.display = 'flex'; };
@@ -1752,8 +1848,17 @@
     confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
     confirmYes.onclick = () => {
         confirmModal.style.display = 'none';
-        sessionStorage.removeItem("ranfie_chat_log");
-        sessionStorage.removeItem("ranfie_callback_offered");
+        generationEpoch++;
+        messageQueue = [];
+        updateQueueIndicator();
+        isGenerating = false;
+        if (activeAbortController) {
+            try { activeAbortController.abort(); } catch (e) {}
+            activeAbortController = null;
+        }
+        safeRemove(localStorage, CHAT_LOG_KEY);
+        safeRemove(localStorage, CALLBACK_OFFERED_KEY);
+        safeRemove(localStorage, LEAD_SUBMITTED_KEY);
         callbackOffered = false;
         chatLog = []; conversationHistory = []; sessionCount = 0; isTypingGreeting = false;
         leadSubmitted = false; hideLeadForm(); leaveDetailsBtn.style.display = '';
@@ -1765,11 +1870,25 @@
         setupInputHighlight();
     };
 
-    async function sendMessage() {
-        if (!checkLimits()) return;
+    function sendMessage() {
         clearInputHighlight();
         const text = input.value.trim();
         if (!text) return;
+        if (!checkLimits(messageQueue.length)) return;
+        input.value = ""; input.style.height = '40px';
+
+        if (isGenerating) {
+            messageQueue.push(text);
+            updateQueueIndicator();
+            return;
+        }
+        processMessage(text);
+    }
+
+    async function processMessage(text) {
+        if (!checkLimits()) return;
+        const myEpoch = generationEpoch;
+        isGenerating = true;
         incrementLimits();
         const timeNow = getTime();
         const existingChips = document.getElementById('lr-initial-chips');
@@ -1778,8 +1897,6 @@
         const userRow = renderMessage('user', text, timeNow);
         chatLog.push({ role: 'user', content: text, time: timeNow });
         saveChat();
-        input.value = ""; input.style.height = '40px';
-        input.disabled = true; sendBtn.disabled = true;
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
@@ -1803,11 +1920,31 @@
         let streamDone = false;
         let streamTextNode = null;
         let typedTextSoFar = "";
+        let finalized = false;
+
+        function finalizeTurn() {
+            if (finalized) return;
+            finalized = true;
+            isGenerating = false;
+            activeAbortController = null;
+            if (myEpoch !== generationEpoch) return;
+            checkLimits();
+            if (messageQueue.length > 0 && !leadForm.classList.contains('lr-visible')) {
+                const nextText = messageQueue.shift();
+                updateQueueIndicator();
+                processMessage(nextText);
+            }
+        }
 
         function startTypewriter(targetNode) {
             if (isTypingAnimationActive) return;
             isTypingAnimationActive = true;
             const interval = setInterval(() => {
+                if (myEpoch !== generationEpoch) {
+                    clearInterval(interval);
+                    isTypingAnimationActive = false;
+                    return;
+                }
                 if (textQueue.length > 0) {
                     const chars = textQueue.splice(0, 2).join('');
                     typedTextSoFar += chars;
@@ -1823,9 +1960,8 @@
         }
 
         function finishStreaming() {
+            if (myEpoch !== generationEpoch) return;
             const timeBot = getTime();
-            input.disabled = false; sendBtn.disabled = false;
-            checkLimits();
 
             let finalText = accumulatedText.trim() === "" ? "I'm not sure about that. Please contact the clinic directly." : accumulatedText;
 
@@ -1841,7 +1977,7 @@
                 if (!meta.emergency && !leadSubmitted && !callbackOffered) {
                     displayOfferBtn = true;
                     callbackOffered = true;
-                    sessionStorage.setItem("ranfie_callback_offered", "true");
+                    safeSet(localStorage, CALLBACK_OFFERED_KEY, "true");
                     finalText = "I'm not sure about that. Would you like someone from our clinic to call you back?";
                 } else if (!displayOfferBtn && (finalText.toLowerCase().includes("don't have that information") || accumulatedText.trim() === "")) {
                     finalText = "I'm not sure about that. Please contact the clinic directly.";
@@ -1850,7 +1986,7 @@
 
             chatLog.push({ role: 'assistant', content: finalText, time: timeBot, sources: currentSources, hasCallbackOffer: displayOfferBtn });
             saveChat();
-            conversationHistory = chatLog.filter(m => m.role !== 'system').map(msg => ({ role: msg.role, content: msg.content }));
+            rebuildConversationHistory();
 
             botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources, displayOfferBtn);
             if (displayOfferBtn) {
@@ -1872,19 +2008,24 @@
                     showLeadForm("Book your visit");
                 }
             }
+            finalizeTurn();
         }
 
         try {
+            activeAbortController = new AbortController();
             const res = await fetch(API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text, history: conversationHistory, callback_offered: callbackOffered })
+                body: JSON.stringify({ message: text, history: conversationHistory, callback_offered: callbackOffered }),
+                signal: activeAbortController.signal
             });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const reader = res.body.getReader();
             const decoder = new TextDecoder("utf-8");
             let buffer = "";
             while (true) {
                 const { done, value } = await reader.read();
+                if (myEpoch !== generationEpoch) return;
                 if (done) { streamDone = true; break; }
                 buffer += decoder.decode(value, { stream: true });
                 const parts = buffer.split("\n\n");
@@ -1913,10 +2054,15 @@
             }
             if (!isTypingAnimationActive) finishStreaming();
         } catch (error) {
+            if (myEpoch !== generationEpoch) return;
             isTypingAnimationActive = false;
-            botDiv.innerHTML = `<div class="lr-msg-text" style="color:red;">Sorry, I am having trouble connecting right now.</div>`;
-            input.disabled = false; sendBtn.disabled = false;
-            checkLimits();
+            const timeErr = getTime();
+            const errMsg = "Sorry, I am having trouble connecting right now.";
+            botDiv.classList.remove('lr-typing-bubble');
+            botDiv.innerHTML = buildBubbleInner('bot', errMsg, timeErr, [], false, true);
+            chatLog.push({ role: 'assistant', content: errMsg, time: timeErr, isError: true });
+            saveChat();
+            finalizeTurn();
         }
     }
 })();
