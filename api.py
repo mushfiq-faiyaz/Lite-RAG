@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
@@ -183,7 +183,7 @@ def chat_stream(request: Request, req: ChatRequest):
 
 @app.post("/lead")
 @limiter.limit("3/5 minutes")
-def capture_lead(request: Request, req: LeadRequest):
+def capture_lead(request: Request, req: LeadRequest, background_tasks: BackgroundTasks):
 
     # --- Validation ---
     if not req.consent:
@@ -203,13 +203,7 @@ def capture_lead(request: Request, req: LeadRequest):
         "notes": (req.notes or "").strip()[:500] or None,
     }
 
-    # 1. Email first (PRIMARY — must attempt even if DB is down)
-    email_ok = send_lead_alert(
-        LEAD_NOTIFY_EMAIL,
-        {**lead_data, "created_at": datetime.now().strftime("%Y-%m-%d %H:%M")},
-    )
-
-    # 2. Database save (SECONDARY — best-effort)
+    # 1. Database save first (fast local SQLite write so user doesn't wait)
     db_row = None
     try:
         db_row = insert_lead(
@@ -223,19 +217,23 @@ def capture_lead(request: Request, req: LeadRequest):
     except Exception as e:
         print(f"❌ DB save failed: {e}")
 
-    # 3. Cleanup old leads (best-effort)
-    try:
-        cleanup_old_leads(90)
-    except Exception:
-        pass
+    email_payload = {**lead_data, "created_at": datetime.now().strftime("%Y-%m-%d %H:%M")}
 
-    # Only fail if BOTH email and DB failed
-    if not email_ok and not db_row:
-        raise HTTPException(status_code=500, detail="Could not save lead. Please call the clinic directly.")
+    # 2. Email alert & cleanup in background if DB succeeded; synchronous fallback only if DB failed
+    email_ok = False
+    if db_row is not None:
+        background_tasks.add_task(send_lead_alert, LEAD_NOTIFY_EMAIL, email_payload)
+        background_tasks.add_task(cleanup_old_leads, 90)
+        email_queued = True
+    else:
+        email_ok = send_lead_alert(LEAD_NOTIFY_EMAIL, email_payload)
+        email_queued = email_ok
+        if not email_ok:
+            raise HTTPException(status_code=500, detail="Could not save lead. Please call the clinic directly.")
 
     return {
         "success": True,
-        "email_sent": email_ok,
+        "email_sent": email_queued,
         "saved_to_db": db_row is not None,
     }
 

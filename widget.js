@@ -1704,6 +1704,8 @@
             }
             leadSubmitted = true;
             safeSet(localStorage, LEAD_SUBMITTED_KEY, "true");
+            leadSubmitBtn.disabled = false;
+            leadSubmitBtn.textContent = "Send";
             hideLeadForm();
             leaveDetailsBtn.style.display = 'none';
             const t = getTime();
