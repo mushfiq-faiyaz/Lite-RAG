@@ -1529,10 +1529,11 @@
             messages.appendChild(row);
             return row;
         }
+        const uiRole = role === 'user' ? 'user' : 'bot';
         const row = document.createElement('div');
-        row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
-        const avatar = role === 'user' ? '' : botAvatar;
-        row.innerHTML = avatar + `<div class="lr-msg ${role}">${buildBubbleInner(role, text, time, sources, hasCallbackOffer, isError)}</div>`;
+        row.className = `lr-msg-row ${uiRole}`;
+        const avatar = uiRole === 'user' ? '' : botAvatar;
+        row.innerHTML = avatar + `<div class="lr-msg ${uiRole}">${buildBubbleInner(uiRole, text, time, sources, hasCallbackOffer, isError)}</div>`;
         messages.appendChild(row);
 
         if (hasCallbackOffer) {
