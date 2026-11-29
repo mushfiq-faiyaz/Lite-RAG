@@ -1051,7 +1051,14 @@
         }
     }
 
+    function isTreatmentPickerOpen() {
+        const isDesktopOpen = desktopTreatmentDropdown && desktopTreatmentDropdown.classList.contains('lr-open');
+        const isMobileOpen = mobilePickerSheet && mobilePickerSheet.classList.contains('lr-open');
+        return Boolean(isDesktopOpen || isMobileOpen);
+    }
+
     function openTreatmentPicker() {
+        const wasOpen = isTreatmentPickerOpen();
         // Keyboard should never cover it: dismiss virtual keyboard immediately
         dismissKeyboard();
         resetChatViewport();
@@ -1078,9 +1085,11 @@
                 }, 60);
             }
         }
+        if (!wasOpen) pushHistoryLayer('picker');
     }
 
-    function closeTreatmentPicker() {
+    function closeTreatmentPicker(fromPopstate) {
+        const wasOpen = isTreatmentPickerOpen();
         if (leadTreatmentTriggerBtn) {
             leadTreatmentTriggerBtn.classList.remove('lr-active');
             leadTreatmentTriggerBtn.setAttribute('aria-expanded', 'false');
@@ -1088,12 +1097,13 @@
         if (desktopTreatmentDropdown) desktopTreatmentDropdown.classList.remove('lr-open');
         if (mobilePickerSheet) mobilePickerSheet.classList.remove('lr-open');
         if (mobilePickerBackdrop) mobilePickerBackdrop.classList.remove('lr-visible');
+        if (wasOpen && fromPopstate !== true) {
+            popHistoryLayers(1);
+        }
     }
 
     function toggleTreatmentPicker() {
-        const isDesktopOpen = desktopTreatmentDropdown && desktopTreatmentDropdown.classList.contains('lr-open');
-        const isMobileOpen = mobilePickerSheet && mobilePickerSheet.classList.contains('lr-open');
-        if (isDesktopOpen || isMobileOpen) {
+        if (isTreatmentPickerOpen()) {
             closeTreatmentPicker();
         } else {
             openTreatmentPicker();
@@ -1197,6 +1207,60 @@
 
     let isOpen = false;
     let _maxVvHeight = 0;
+    let lrHistoryDepth = 0;
+    let ignoringPopstateCount = 0;
+
+    function pushHistoryLayer(layer) {
+        lrHistoryDepth++;
+        try {
+            history.pushState({ __lrWidget: true, layer: layer, depth: lrHistoryDepth }, '');
+        } catch (e) {}
+    }
+
+    function popHistoryLayers(count = 1) {
+        if (count <= 0 || lrHistoryDepth <= 0) return;
+        const toPop = Math.min(count, lrHistoryDepth);
+        lrHistoryDepth -= toPop;
+        ignoringPopstateCount++;
+        try {
+            history.go(-toPop);
+        } catch (e) {
+            ignoringPopstateCount = Math.max(0, ignoringPopstateCount - 1);
+        }
+    }
+
+    function openConfirmModal() {
+        if (!confirmModal || confirmModal.style.display === 'flex') return;
+        confirmModal.style.display = 'flex';
+        pushHistoryLayer('confirm');
+    }
+
+    function closeConfirmModal(fromPopstate) {
+        if (!confirmModal || confirmModal.style.display !== 'flex') return;
+        confirmModal.style.display = 'none';
+        if (fromPopstate !== true) {
+            popHistoryLayers(1);
+        }
+    }
+
+    window.addEventListener('popstate', () => {
+        if (ignoringPopstateCount > 0) {
+            ignoringPopstateCount--;
+            return;
+        }
+        if (lrHistoryDepth <= 0) return;
+        lrHistoryDepth--;
+
+        if (isTreatmentPickerOpen()) {
+            closeTreatmentPicker(true);
+        } else if (confirmModal && confirmModal.style.display === 'flex') {
+            closeConfirmModal(true);
+        } else if (leadForm && leadForm.classList.contains('lr-visible')) {
+            hideLeadForm(true);
+        } else if (isOpen) {
+            closeChat(true);
+        }
+    });
 
     fetch(CONFIG_URL)
         .then(res => res.json())
@@ -1428,6 +1492,12 @@
         sessionStorage.setItem(BUBBLE_SHOWN_KEY, "true");
         isOpen = true;
         safeSet(sessionStorage, CHAT_OPEN_KEY, "true");
+        if (history.state && history.state.__lrWidget) {
+            lrHistoryDepth = 1;
+            try { history.replaceState({ __lrWidget: true, layer: 'chat', depth: 1 }, ''); } catch (e) {}
+        } else {
+            pushHistoryLayer('chat');
+        }
         win.classList.add('lr-open');
         btn.classList.add('lr-hidden');
 
@@ -1450,11 +1520,13 @@
         }, 320);
     }
 
-    function closeChat() {
+    function closeChat(fromPopstate) {
         if (!isOpen) return;
         isOpen = false;
         safeSet(sessionStorage, CHAT_OPEN_KEY, "false");
-        closeTreatmentPicker();
+        closeTreatmentPicker(true);
+        closeConfirmModal(true);
+        hideLeadForm(true);
         win.classList.remove('lr-open');
         btn.classList.remove('lr-hidden');
 
@@ -1466,6 +1538,9 @@
         resetChatViewport();
 
         if (document.activeElement === input) input.blur();
+        if (fromPopstate !== true && lrHistoryDepth > 0) {
+            popHistoryLayers(lrHistoryDepth);
+        }
     }
 
     btn.onclick = (e) => { e.stopPropagation(); if (isOpen) { closeChat(); } else { openChat(); } };
@@ -1678,17 +1753,23 @@
         if (titleEl) titleEl.textContent = title;
         if (leadForm.classList.contains('lr-visible')) return;
         leadForm.classList.add('lr-visible');
+        pushHistoryLayer('form');
         actionButtons.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
         setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottomIfNear(true); }, 100);
     }
 
-    function hideLeadForm() {
-        closeTreatmentPicker();
+    function hideLeadForm(fromPopstate) {
+        if (!leadForm.classList.contains('lr-visible')) return;
+        const pickerWasOpen = isTreatmentPickerOpen();
+        closeTreatmentPicker(true);
         leadForm.classList.remove('lr-visible');
         actionButtons.style.display = 'flex';
         inputArea.style.display = 'flex';
+        if (fromPopstate !== true) {
+            popHistoryLayers(pickerWasOpen ? 2 : 1);
+        }
     }
 
     leadCloseBtn.onclick = hideLeadForm;
@@ -1859,11 +1940,11 @@
     }
     initTeaserBubble();
 
-    resetBtn.onclick = () => { confirmModal.style.display = 'flex'; };
-    confirmCancel.onclick = () => { confirmModal.style.display = 'none'; };
-    confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
+    resetBtn.onclick = openConfirmModal;
+    confirmCancel.onclick = () => closeConfirmModal();
+    confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) closeConfirmModal(); });
     confirmYes.onclick = () => {
-        confirmModal.style.display = 'none';
+        closeConfirmModal();
         generationEpoch++;
         messageQueue = [];
         updateQueueIndicator();
