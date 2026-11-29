@@ -81,8 +81,15 @@ app.include_router(dashboard_router)
 
 
 @app.get("/")
+@app.head("/")
 def serve_index():
     return FileResponse("test.html")
+
+
+@app.get("/health")
+@app.head("/health")
+def health_check():
+    return {"status": "ok"}
 
 
 @app.get("/widget.js")
