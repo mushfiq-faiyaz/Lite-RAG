@@ -41,6 +41,7 @@
     const CALLBACK_OFFERED_KEY = "ranfie_callback_offered";
     const LEAD_SUBMITTED_KEY = "ranfie_lead_submitted";
     const CHAT_OPEN_KEY = "ranfie_chat_open";
+    const NOTICE_ACCEPTED_KEY = "ranfie_notice_v2_accepted";
 
     function safeGet(store, key) {
         try { return store.getItem(key); } catch (e) { return null; }
@@ -52,7 +53,8 @@
         try { store.removeItem(key); } catch (e) {}
     }
 
-    const TERMS_URL = "https://your-terms-link.com";
+    let PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy";
+    const CONSENT_VERSION = "v2";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
     let callbackOffered = safeGet(localStorage, CALLBACK_OFFERED_KEY) === "true";
 
@@ -655,7 +657,7 @@
         .lr-lead-submit:active { transform: scale(0.98); }
         .lr-lead-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
-        #lr-legal-container { background: white; border-top: 1px solid #eee; padding: 16px; display: none; }
+        #lr-legal-container { background: white; border-top: 1px solid #eee; padding: 16px; display: none; flex-shrink: 0; max-height: calc(100% - 88px); overflow-y: auto; }
         .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
         .lr-demo-warning { font-size: 11px; color: #6b7280; background: #f3f4f6; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
         .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 16px; line-height: 1.5; }
@@ -689,6 +691,7 @@
         .lr-callback-offer-btn:hover { filter: brightness(0.92); }
         .lr-callback-offer-btn:active { transform: scale(0.96); }
 
+        #lr-privacy-note { text-align: center; font-size: 10px; color: #888; padding: 2px 12px 0; background: white; line-height: 1.3; flex-shrink: 0; }
         #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
             flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px;
@@ -770,6 +773,13 @@
             .lr-msg { max-width: 88%; }
             #lr-action-buttons { padding: 6px 10px 4px 10px; gap: 6px; }
             .lr-action-btn { padding: 7px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #lr-privacy-note { padding: 2px 10px 0; font-size: 9.5px; }
+            #lr-legal-container { padding: 14px 14px 12px; }
+            .lr-legal-title { font-size: 15px; margin-bottom: 6px; }
+            .lr-demo-warning { margin-bottom: 10px; }
+            .lr-legal-text { font-size: 12.5px; line-height: 1.45; margin-bottom: 12px; }
+            #lr-inline-agree-btn { min-height: 44px; padding: 11px 12px; margin-bottom: 6px; }
+            .lr-terms-link a { display: inline-block; padding: 6px 10px; font-size: 12px; }
             #lr-input-area { padding: 4px 10px 8px 10px; gap: 6px; }
             #lr-input { font-size: 16px; min-height: 38px; padding: 8px 12px; }
             #lr-send { width: 38px; height: 38px; }
@@ -870,7 +880,7 @@
                 <textarea id="lr-lead-notes" class="lr-lead-input" placeholder="Anything else? (optional)" rows="2" maxlength="500"></textarea>
                 <label class="lr-lead-gdpr">
                     <input type="checkbox" id="lr-lead-consent" />
-                    <span>I agree to be contacted about my enquiry. See <a href="${TERMS_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+                    <span>I agree to be contacted about my enquiry. See our <a href="${PRIVACY_URL}" class="lr-privacy-link" target="_blank" rel="noopener">Privacy Policy</a>.</span>
                 </label>
                 <div id="lr-lead-error" class="lr-lead-error"></div>
                 <button id="lr-lead-submit" class="lr-lead-submit">Send</button>
@@ -878,7 +888,7 @@
             <div id="lr-confirm-modal">
                 <div class="lr-modal-content">
                     <div class="lr-modal-title">Start over?</div>
-                    <div class="lr-modal-text">This will permanently clear your current chat history.</div>
+                    <div class="lr-modal-text">This clears the chat history from this browser only.</div>
                     <div class="lr-modal-actions">
                         <button id="lr-confirm-cancel" class="lr-modal-btn lr-btn-cancel">Cancel</button>
                         <button id="lr-confirm-yes" class="lr-modal-btn lr-btn-confirm">Yes, start over</button>
@@ -889,10 +899,10 @@
                 <div class="lr-legal-title">Before we start</div>
                 <div class="lr-demo-warning" id="lr-demo-warning">Prepared by RanFie.</div>
                 <div class="lr-legal-text">
-                    This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
+                    This is an AI assistant. It can be wrong, so please check important details with the practice. It doesn't give medical or dental advice. <strong>In an emergency, call 999.</strong> Messages may be processed by AI services from other companies, including outside the UK. Please don't type personal or health details in chat.
                 </div>
-                <button id="lr-inline-agree-btn">I Agree</button>
-                <div class="lr-terms-link"><a href="${TERMS_URL}" target="_blank">Terms of Service</a></div>
+                <button id="lr-inline-agree-btn">Start chat</button>
+                <div class="lr-terms-link"><a href="${PRIVACY_URL}" class="lr-privacy-link" target="_blank" rel="noopener">Privacy Policy</a></div>
             </div>
             <div id="lr-action-buttons">
                 <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Request a callback</button>
@@ -902,6 +912,7 @@
                 <span id="lr-queue-text"></span>
                 <button type="button" id="lr-queue-clear" title="Cancel queued">Cancel</button>
             </div>
+            <div id="lr-privacy-note">Please don't type personal or health details in chat.</div>
             <div id="lr-input-area">
                 <textarea id="lr-input" class="lr-untapped" placeholder="Ask me anything..." rows="1"></textarea>
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
@@ -934,11 +945,28 @@
     const messages = document.getElementById('lr-messages');
     const leaveDetailsBtn = document.getElementById('btn-leave-details');
     const bookApptBtn = document.getElementById('btn-book-appointment');
+    function updateBookingButtonLabel() {
+        if (!bookApptBtn) return;
+        bookApptBtn.textContent = (BOOKING_URL && BOOKING_URL.trim() !== "")
+            ? "Book Appointment"
+            : "Request Appointment";
+    }
+    updateBookingButtonLabel();
+    function updatePrivacyLinks() {
+        const url = (PRIVACY_URL && PRIVACY_URL.trim() !== "")
+            ? PRIVACY_URL.trim()
+            : "https://ragbyranfie.vercel.app/privacy";
+        document.querySelectorAll('.lr-privacy-link').forEach(link => {
+            link.href = url;
+        });
+    }
+    updatePrivacyLinks();
     const legalContainer = document.getElementById('lr-legal-container');
     const actionButtons = document.getElementById('lr-action-buttons');
     const queueIndicator = document.getElementById('lr-queue-indicator');
     const queueTextEl = document.getElementById('lr-queue-text');
     const queueClearBtn = document.getElementById('lr-queue-clear');
+    const privacyNote = document.getElementById('lr-privacy-note');
     const inputArea = document.getElementById('lr-input-area');
     const demoWarning = document.getElementById('lr-demo-warning');
     const confirmModal = document.getElementById('lr-confirm-modal');
@@ -1189,6 +1217,11 @@
             if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
             if (typeof data.booking_url !== 'undefined') {
                 BOOKING_URL = (data.booking_url || "").trim();
+                updateBookingButtonLabel();
+            }
+            if (typeof data.privacy_url !== 'undefined' && (data.privacy_url || "").trim() !== "") {
+                PRIVACY_URL = data.privacy_url.trim();
+                updatePrivacyLinks();
             }
             if (data.lead_form_treatments && Array.isArray(data.lead_form_treatments)) {
                 LEAD_FORM_TREATMENTS = data.lead_form_treatments;
@@ -1411,7 +1444,7 @@
             backdrop.classList.add('lr-visible');
         }
 
-        const isAgreed = safeGet(localStorage, "ranfie_agreed") === "true";
+        const isAgreed = safeGet(localStorage, NOTICE_ACCEPTED_KEY) === "true";
         const hasAssistantMsg = chatLog.some(m => m.role === 'assistant');
         if (isAgreed && !hasAssistantMsg && !isTypingGreeting) {
             isTypingGreeting = true;
@@ -1654,6 +1687,7 @@
         if (leadForm.classList.contains('lr-visible')) return;
         leadForm.classList.add('lr-visible');
         actionButtons.style.display = 'none';
+        if (privacyNote) privacyNote.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
         setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottomIfNear(true); }, 100);
@@ -1663,6 +1697,7 @@
         closeTreatmentPicker();
         leadForm.classList.remove('lr-visible');
         actionButtons.style.display = 'flex';
+        if (privacyNote) privacyNote.style.display = 'block';
         inputArea.style.display = 'flex';
     }
 
@@ -1694,7 +1729,7 @@
             const res = await fetch(LEAD_API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ first_name: name, contact, contact_type: contactType, treatment: treatment || null, notes: notes || null, consent })
+                body: JSON.stringify({ first_name: name, contact, contact_type: contactType, treatment: treatment || null, notes: notes || null, consent, consent_version: CONSENT_VERSION })
             });
             if (!res.ok) {
                 if (res.status === 429) leadErrorEl.textContent = "Too many submissions. Please try again in a few minutes.";
@@ -1767,18 +1802,20 @@
 
     function loadChat() {
         messages.innerHTML = "";
-        const isAgreed = safeGet(localStorage, "ranfie_agreed") === "true";
+        const isAgreed = safeGet(localStorage, NOTICE_ACCEPTED_KEY) === "true";
         const saved = safeGet(localStorage, CHAT_LOG_KEY);
         if (!isAgreed) {
             input.disabled = true; sendBtn.disabled = true;
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
+            if (privacyNote) privacyNote.style.display = "none";
             inputArea.style.display = "none";
             chatLog = [];
             conversationHistory = [];
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
+            if (privacyNote) privacyNote.style.display = "block";
             inputArea.style.display = "flex";
             input.disabled = false; sendBtn.disabled = false;
             if (leadSubmitted) {
@@ -1807,13 +1844,7 @@
                     setupInputHighlight();
                 }
             } else {
-                const timeNow = getTime();
-                const dateStr = new Date().toLocaleDateString('en-GB');
-                const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
                 chatLog = [];
-                chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
-                saveChat();
-                renderMessage('system', systemMsg, timeNow);
                 checkLimits();
                 setupInputHighlight();
             }
@@ -1821,19 +1852,14 @@
     }
 
     document.getElementById('lr-inline-agree-btn').onclick = () => {
-        safeSet(localStorage, "ranfie_agreed", "true");
+        safeSet(localStorage, NOTICE_ACCEPTED_KEY, "true");
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
+        if (privacyNote) privacyNote.style.display = "block";
         inputArea.style.display = "flex";
         input.disabled = false; sendBtn.disabled = false;
-        const timeNow = getTime();
-        const dateStr = new Date().toLocaleDateString('en-GB');
-        const systemMsg = `🔒 You agreed to the Terms of Service on ${dateStr}.`;
         messages.innerHTML = "";
         chatLog = [];
-        chatLog.push({ role: 'system', content: systemMsg, time: timeNow });
-        saveChat();
-        renderMessage('system', systemMsg, timeNow);
         isTypingGreeting = true;
         simulateBotTyping(WELCOME_MESSAGE, true);
         checkLimits();

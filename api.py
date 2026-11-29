@@ -4,7 +4,6 @@ from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager
 from rag_engine import ask_bot, stream_bot, warm_up as warm_up_rag
@@ -12,7 +11,8 @@ from llm_client import warm_up_clients
 from dashboard import router as dashboard_router
 from leads_db import init_db, insert_lead, cleanup_old_leads
 from email_alerts import send_lead_alert
-from datetime import datetime
+from security import get_client_ip
+from datetime import datetime, timezone
 import os
 import re
 import json
@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 
 # Import config variables
 from client_config import (
-    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL, BOOKING_URL,
+    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL, BOOKING_URL, PRIVACY_URL,
     QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
     LEAD_FORM_TREATMENTS,
 )
@@ -28,7 +28,7 @@ from client_config import (
 load_dotenv()
 LEAD_NOTIFY_EMAIL = os.getenv("LEAD_NOTIFY_EMAIL", CLINIC_EMAIL)
 
-limiter = Limiter(key_func=get_remote_address)
+limiter = Limiter(key_func=get_client_ip)
 
 # --- Contact validation ---
 PHONE_RE = re.compile(r"^[\d\s\-+()]{7,20}$")
@@ -99,6 +99,7 @@ def get_config():
         "instant_answers": INSTANT_ANSWERS,
         "lead_form_treatments": LEAD_FORM_TREATMENTS,
         "booking_url": BOOKING_URL or "",
+        "privacy_url": PRIVACY_URL or "",
     }
 
 
@@ -115,6 +116,7 @@ class LeadRequest(BaseModel):
     treatment: Optional[str] = None
     notes: Optional[str] = None
     consent: bool
+    consent_version: Optional[str] = None
 
 
 @app.get("/health")
@@ -195,6 +197,9 @@ def capture_lead(request: Request, req: LeadRequest, background_tasks: Backgroun
     if not _validate_contact(req.contact, req.contact_type):
         raise HTTPException(status_code=400, detail="Invalid contact format")
 
+    consent_at = datetime.now(timezone.utc)
+    consent_version = (req.consent_version or "").strip()[:50] or "v2"
+
     lead_data = {
         "first_name": req.first_name.strip()[:100],
         "contact": req.contact.strip()[:200],
@@ -213,6 +218,9 @@ def capture_lead(request: Request, req: LeadRequest, background_tasks: Backgroun
             lead_data["contact_type"],
             lead_data["treatment"],
             lead_data["notes"],
+            consent_given=True,
+            consent_at=consent_at,
+            consent_version=consent_version,
         )
     except Exception as e:
         print(f"❌ DB save failed: {e}")
