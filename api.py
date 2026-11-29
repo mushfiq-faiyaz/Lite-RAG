@@ -63,10 +63,13 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 _raw = os.getenv("ALLOWED_ORIGINS", "")
 ALLOWED_ORIGINS = (
-    [o.strip() for o in _raw.split(",") if o.strip()]
+    [o.strip().rstrip("/") for o in _raw.split(",") if o.strip()]
     if _raw.strip()
     else ["http://localhost:8000", "http://127.0.0.1:8000"]
 )
+_render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+if _render_url and _render_url not in ALLOWED_ORIGINS:
+    ALLOWED_ORIGINS.append(_render_url)
 _LOCAL_ORIGIN_REGEX = None if _raw.strip() else r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^null$"
 
 app.add_middleware(

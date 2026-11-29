@@ -1,14 +1,26 @@
 // http://127.0.0.1:8000/chat/stream   (local)
-// https://lite-rag.onrender.com/chat/stream   (production)
+// https://lite-rag-qgxc.onrender.com/chat/stream   (production)
 
 (function() {
     // ---------- Auto-detect backend URL ----------
+    const SCRIPT_ORIGIN = (() => {
+        try {
+            if (document.currentScript && document.currentScript.src) {
+                return new URL(document.currentScript.src).origin;
+            }
+        } catch (e) {}
+        return "";
+    })();
     const IS_LOCAL = (
         window.location.hostname === "localhost" ||
         window.location.hostname === "127.0.0.1" ||
         window.location.protocol === "file:"
     );
-    const BASE_URL = IS_LOCAL ? "http://127.0.0.1:8000" : "https://lite-rag.onrender.com";
+    const BASE_URL = IS_LOCAL
+        ? "http://127.0.0.1:8000"
+        : (SCRIPT_ORIGIN && !SCRIPT_ORIGIN.startsWith("file:")
+            ? SCRIPT_ORIGIN
+            : "https://lite-rag-qgxc.onrender.com");
     const API_URL = BASE_URL + "/chat/stream";
     const CONFIG_URL = BASE_URL + "/config";
     const LEAD_API_URL = BASE_URL + "/lead";
