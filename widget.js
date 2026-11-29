@@ -670,7 +670,8 @@
         .lr-lead-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
         #lr-legal-container { background: white; border-top: 1px solid #f0f0f0; padding: 20px 18px 16px; display: none; flex-shrink: 0; max-height: calc(100% - 88px); overflow-y: auto; }
-        .lr-legal-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 6px; color: #1d1d1f; }
+        .lr-legal-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 10px; color: #1d1d1f; }
+        .lr-powered-badge { font-size: 11.5px; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0; padding: 7px 11px; border-radius: 8px; margin-bottom: 12px; font-weight: 600; }
         .lr-legal-text { font-size: 13px; color: #52525b; margin-bottom: 16px; line-height: 1.55; }
         #lr-inline-agree-btn {
             background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px 16px;
@@ -906,6 +907,7 @@
             </div>
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
+                <div class="lr-powered-badge">Powered by RanFie</div>
                 <div class="lr-legal-text">
                     AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999.
                 </div>
