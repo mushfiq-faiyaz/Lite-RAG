@@ -657,19 +657,19 @@
         .lr-lead-submit:active { transform: scale(0.98); }
         .lr-lead-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
-        #lr-legal-container { background: white; border-top: 1px solid #eee; padding: 16px; display: none; flex-shrink: 0; max-height: calc(100% - 88px); overflow-y: auto; }
-        .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #1d1d1f; }
-        .lr-demo-warning { font-size: 11px; color: #6b7280; background: #f3f4f6; padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; font-weight: 600; }
-        .lr-legal-text { font-size: 13px; color: #555; margin-bottom: 16px; line-height: 1.5; }
+        #lr-legal-container { background: white; border-top: 1px solid #f0f0f0; padding: 20px 18px 16px; display: none; flex-shrink: 0; max-height: calc(100% - 88px); overflow-y: auto; }
+        .lr-legal-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 6px; color: #1d1d1f; }
+        .lr-legal-text { font-size: 13px; color: #52525b; margin-bottom: 16px; line-height: 1.55; }
         #lr-inline-agree-btn {
-            background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px;
-            border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer;
-            width: 100%; margin-bottom: 10px; transition: filter 0.2s, transform 0.1s;
+            background: ${ACCENT_COLOR}; color: white; border: none; padding: 12px 16px;
+            border-radius: 10px; font-weight: 600; font-size: 14px; letter-spacing: 0.01em; cursor: pointer;
+            width: 100%; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(192, 160, 96, 0.22);
+            transition: filter 0.2s, transform 0.1s;
         }
         #lr-inline-agree-btn:active { transform: scale(0.97); }
-        #lr-inline-agree-btn:hover { filter: brightness(0.9); }
-        .lr-terms-link { font-size: 11px; color: #86868b; text-align: center; display: block; }
-        .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; }
+        #lr-inline-agree-btn:hover { filter: brightness(0.93); }
+        .lr-terms-link { font-size: 11.5px; color: #86868b; text-align: center; display: block; }
+        .lr-terms-link a { color: ${ACCENT_COLOR}; text-decoration: underline; text-underline-offset: 2px; }
 
         #lr-action-buttons { display: flex; gap: 8px; padding: 10px 12px 4px 12px; background: white; border-top: 1px solid #eee; flex-shrink: 0; }
         .lr-action-btn { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.2s; cursor: pointer; border: none; }
@@ -691,7 +691,6 @@
         .lr-callback-offer-btn:hover { filter: brightness(0.92); }
         .lr-callback-offer-btn:active { transform: scale(0.96); }
 
-        #lr-privacy-note { text-align: center; font-size: 10px; color: #888; padding: 2px 12px 0; background: white; line-height: 1.3; flex-shrink: 0; }
         #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
             flex: 1; padding: 10px 14px; border: 1px solid #ccc; border-radius: 20px;
@@ -727,7 +726,7 @@
         }
         #lr-queue-clear:hover { background: rgba(192, 160, 96, 0.15); }
 
-        #lr-branding { text-align: center; font-size: 9px; color: #888; padding: 6px; background: #f9f9f9; border-top: 1px solid #eee; line-height: 1.3; flex-shrink: 0; }
+        #lr-branding { text-align: center; font-size: 10px; color: #8e8e93; padding: 7px 12px; background: #fafafa; border-top: 1px solid #f0f0f0; letter-spacing: 0.01em; line-height: 1.3; flex-shrink: 0; }
         .lr-warning-text { color: #888; font-weight: 600; }
 
         #lr-confirm-modal {
@@ -773,17 +772,15 @@
             .lr-msg { max-width: 88%; }
             #lr-action-buttons { padding: 6px 10px 4px 10px; gap: 6px; }
             .lr-action-btn { padding: 7px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-            #lr-privacy-note { padding: 2px 10px 0; font-size: 9.5px; }
-            #lr-legal-container { padding: 14px 14px 12px; }
+            #lr-legal-container { padding: 16px 16px 14px; }
             .lr-legal-title { font-size: 15px; margin-bottom: 6px; }
-            .lr-demo-warning { margin-bottom: 10px; }
-            .lr-legal-text { font-size: 12.5px; line-height: 1.45; margin-bottom: 12px; }
-            #lr-inline-agree-btn { min-height: 44px; padding: 11px 12px; margin-bottom: 6px; }
+            .lr-legal-text { font-size: 12.5px; line-height: 1.5; margin-bottom: 14px; }
+            #lr-inline-agree-btn { min-height: 44px; padding: 11px 14px; margin-bottom: 8px; }
             .lr-terms-link a { display: inline-block; padding: 6px 10px; font-size: 12px; }
-            #lr-input-area { padding: 4px 10px 8px 10px; gap: 6px; }
+            #lr-input-area { padding: 6px 10px 8px 10px; gap: 6px; }
             #lr-input { font-size: 16px; min-height: 38px; padding: 8px 12px; }
             #lr-send { width: 38px; height: 38px; }
-            #lr-branding { padding: 4px 8px; font-size: 9px; }
+            #lr-branding { padding: 6px 10px; font-size: 9.5px; }
             .lr-lead-input { font-size: 16px; }
             #lr-confirm-modal { border-radius: 20px 20px 0 0; }
             .lr-quick-actions { padding-left: 0; align-items: flex-start; gap: 8px; margin-top: 8px; }
@@ -897,9 +894,8 @@
             </div>
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
-                <div class="lr-demo-warning" id="lr-demo-warning">Prepared by RanFie.</div>
                 <div class="lr-legal-text">
-                    This is an AI assistant. It can be wrong, so please check important details with the practice. It doesn't give medical or dental advice. <strong>In an emergency, call 999.</strong> Messages may be processed by AI services from other companies, including outside the UK. Please don't type personal or health details in chat.
+                    AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999.
                 </div>
                 <button id="lr-inline-agree-btn">Start chat</button>
                 <div class="lr-terms-link"><a href="${PRIVACY_URL}" class="lr-privacy-link" target="_blank" rel="noopener">Privacy Policy</a></div>
@@ -912,13 +908,12 @@
                 <span id="lr-queue-text"></span>
                 <button type="button" id="lr-queue-clear" title="Cancel queued">Cancel</button>
             </div>
-            <div id="lr-privacy-note">Please don't type personal or health details in chat.</div>
             <div id="lr-input-area">
                 <textarea id="lr-input" class="lr-untapped" placeholder="Ask me anything..." rows="1"></textarea>
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
             <div id="lr-branding">
-                Confirm prices with clinic. AI assistant. Emergency? 999.
+                AI assistant &middot; Confirm prices with clinic &middot; Emergency? 999
             </div>
         </div>
         <div id="lr-mobile-picker-backdrop" class="lr-picker-backdrop"></div>
@@ -966,9 +961,7 @@
     const queueIndicator = document.getElementById('lr-queue-indicator');
     const queueTextEl = document.getElementById('lr-queue-text');
     const queueClearBtn = document.getElementById('lr-queue-clear');
-    const privacyNote = document.getElementById('lr-privacy-note');
     const inputArea = document.getElementById('lr-input-area');
-    const demoWarning = document.getElementById('lr-demo-warning');
     const confirmModal = document.getElementById('lr-confirm-modal');
     const confirmCancel = document.getElementById('lr-confirm-cancel');
     const confirmYes = document.getElementById('lr-confirm-yes');
@@ -1204,7 +1197,6 @@
 
     let isOpen = false;
     let _maxVvHeight = 0;
-    demoWarning.style.display = "block";
 
     fetch(CONFIG_URL)
         .then(res => res.json())
@@ -1687,7 +1679,6 @@
         if (leadForm.classList.contains('lr-visible')) return;
         leadForm.classList.add('lr-visible');
         actionButtons.style.display = 'none';
-        if (privacyNote) privacyNote.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
         setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottomIfNear(true); }, 100);
@@ -1697,7 +1688,6 @@
         closeTreatmentPicker();
         leadForm.classList.remove('lr-visible');
         actionButtons.style.display = 'flex';
-        if (privacyNote) privacyNote.style.display = 'block';
         inputArea.style.display = 'flex';
     }
 
@@ -1808,14 +1798,12 @@
             input.disabled = true; sendBtn.disabled = true;
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
-            if (privacyNote) privacyNote.style.display = "none";
             inputArea.style.display = "none";
             chatLog = [];
             conversationHistory = [];
         } else {
             legalContainer.style.display = "none";
             actionButtons.style.display = "flex";
-            if (privacyNote) privacyNote.style.display = "block";
             inputArea.style.display = "flex";
             input.disabled = false; sendBtn.disabled = false;
             if (leadSubmitted) {
@@ -1855,7 +1843,6 @@
         safeSet(localStorage, NOTICE_ACCEPTED_KEY, "true");
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
-        if (privacyNote) privacyNote.style.display = "block";
         inputArea.style.display = "flex";
         input.disabled = false; sendBtn.disabled = false;
         messages.innerHTML = "";
