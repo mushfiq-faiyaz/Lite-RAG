@@ -1,5 +1,8 @@
+import ipaddress
 import re
 import unicodedata
+
+from fastapi import Request
 
 BLOCK_PATTERNS = [
     # 1. Override / ignore instructions
@@ -105,3 +108,35 @@ def is_blocked(user_input: str) -> bool:
     return False
 
 SAFE_REPLY = "I can only help with questions about this clinic."
+
+
+def _parse_ip(value: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    if not value:
+        return None
+    try:
+        return ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+
+
+def _is_internal_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_unspecified
+
+
+def _is_trusted_proxy_peer(host: str | None) -> bool:
+    if not host:
+        return False
+    if host == "testclient":
+        return True
+    addr = _parse_ip(host)
+    return addr is not None and _is_internal_ip(addr)
+
+
+def get_client_ip(request: Request) -> str:
+    """Return the visitor's IP from Render's True-Client-IP when proxied, else peer IP."""
+    peer = request.client.host if request.client and request.client.host else "unknown"
+    if _is_trusted_proxy_peer(peer):
+        true_ip = _parse_ip(request.headers.get("true-client-ip"))
+        if true_ip is not None and not _is_internal_ip(true_ip):
+            return str(true_ip)
+    return peer

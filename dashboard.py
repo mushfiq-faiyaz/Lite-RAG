@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from client_config import CLINIC_ID, CLIENT_NAME, ADMIN_PASSWORD, DASHBOARD_SECRET
 from leads_db import get_leads, update_lead_status, delete_lead
+from security import get_client_ip
 
 router = APIRouter()
 
@@ -77,7 +78,7 @@ class StatusUpdate(BaseModel):
 
 @router.post("/dashboard/login")
 def login(req: LoginRequest, request: Request):
-    ip = request.client.host if request.client else "unknown"
+    ip = get_client_ip(request)
     if ip not in ("127.0.0.1", "::1", "localhost", "testclient"):
         if not _check_login_rate(ip):
             raise HTTPException(status_code=429, detail="Too many login attempts. Try again later.")

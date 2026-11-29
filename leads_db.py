@@ -38,6 +38,9 @@ def init_db():
                 """)
                 # Idempotent upgrade for existing deployments (no data loss).
                 cur.execute("ALTER TABLE leads ADD COLUMN IF NOT EXISTS notes TEXT;")
+                cur.execute("ALTER TABLE leads ADD COLUMN IF NOT EXISTS consent_given BOOLEAN NOT NULL DEFAULT FALSE;")
+                cur.execute("ALTER TABLE leads ADD COLUMN IF NOT EXISTS consent_at TIMESTAMPTZ;")
+                cur.execute("ALTER TABLE leads ADD COLUMN IF NOT EXISTS consent_version TEXT;")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_leads_clinic_id ON leads(clinic_id);")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_leads_created_at ON leads(created_at);")
             conn.commit()
@@ -48,16 +51,32 @@ def init_db():
         return False
 
 
-def insert_lead(clinic_id, first_name, contact, contact_type, treatment, notes=None):
+def insert_lead(
+    clinic_id,
+    first_name,
+    contact,
+    contact_type,
+    treatment,
+    notes=None,
+    consent_given=False,
+    consent_at=None,
+    consent_version=None,
+):
     """Insert a lead. Returns dict(id, created_at) on success, None on failure."""
     try:
         with _get_conn() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
-                    INSERT INTO leads (clinic_id, first_name, contact, contact_type, treatment, notes)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    INSERT INTO leads (
+                        clinic_id, first_name, contact, contact_type, treatment, notes,
+                        consent_given, consent_at, consent_version
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id, created_at
-                """, (clinic_id, first_name, contact, contact_type, treatment, notes))
+                """, (
+                    clinic_id, first_name, contact, contact_type, treatment, notes,
+                    consent_given, consent_at, consent_version,
+                ))
                 row = cur.fetchone()
             conn.commit()
         return dict(row) if row else None
@@ -72,7 +91,8 @@ def get_leads(clinic_id):
         with _get_conn() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
-                    SELECT id, first_name, contact, contact_type, treatment, notes, status, created_at
+                    SELECT id, first_name, contact, contact_type, treatment, notes,
+                           consent_given, consent_at, consent_version, status, created_at
                     FROM leads
                     WHERE clinic_id = %s
                     ORDER BY created_at DESC
@@ -85,6 +105,9 @@ def get_leads(clinic_id):
             "contact_type": r["contact_type"],
             "treatment": r["treatment"],
             "notes": r["notes"],
+            "consent_given": bool(r.get("consent_given")),
+            "consent_at": r["consent_at"].isoformat() if r["consent_at"] else None,
+            "consent_version": r.get("consent_version"),
             "status": r["status"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         } for r in rows]

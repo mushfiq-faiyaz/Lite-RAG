@@ -1517,7 +1517,7 @@
 
                             <!-- In-place sleek micro confirmation (no browser alert!) -->
                             <div class="delete-confirm-box" id="confirm-box-${lead.id}">
-                                <span class="delete-confirm-msg">Delete lead?</span>
+                                <span class="delete-confirm-msg">Remove from dashboard? Sent emails aren't deleted.</span>
                                 <button class="btn-confirm-delete" data-confirm-delete="${lead.id}">Yes, Delete</button>
                                 <button class="btn-cancel-delete" data-cancel-delete="${lead.id}">Cancel</button>
                             </div>
@@ -1664,7 +1664,7 @@
                 allLeads = allLeads.filter(l => String(l.id) !== String(leadId));
                 updateStats();
                 renderCurrentView();
-                showToast("Lead permanently removed");
+                showToast("Removed from dashboard records (emails already sent are not deleted)");
             } else {
                 showToast("Could not delete lead");
                 loadLeads();
