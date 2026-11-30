@@ -292,8 +292,8 @@
 
         .lr-msg-text { word-wrap: break-word; }
 
-        .lr-pad { display: inline-block; width: 40px; height: 1px; }
-        .lr-pad.lr-has-src { width: 92px; }
+        .lr-pad { display: inline-block; width: 64px; height: 1px; }
+        .lr-pad.lr-has-src { width: 120px; }
 
         .lr-msg.bot ul { margin: 6px 0 6px 0; padding-left: 18px; }
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.5; }
@@ -760,18 +760,18 @@
         .lr-btn-confirm { background: #ef4444; color: white; }
         .lr-btn-confirm:active { background: #dc2626; transform: scale(0.96); }
 
-        /* ---------- MOBILE BOTTOM SHEET ---------- */
+        /* ---------- MOBILE FULLSCREEN ---------- */
         @media (max-width: 480px) {
             #lr-chat-window {
-                top: auto;
+                top: 0;
                 left: 0;
                 right: 0;
                 bottom: 0;
-                width: 100vw;
-                height: 92vh;
-                height: 92dvh;
+                width: 100%;
+                height: 100%;
+                height: 100dvh;
                 max-height: none;
-                border-radius: 20px 20px 0 0;
+                border-radius: 0;
                 /* Full slide-up from bottom of the screen (overrides the subtle desktop rise) */
                 opacity: 1;
                 transform: translateY(100%);
@@ -780,6 +780,17 @@
             #lr-chat-window.lr-open {
                 transform: translateY(0);
                 transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+            }
+            #lr-header {
+                padding-top: calc(14px + env(safe-area-inset-top, 0px));
+            }
+            #lr-chat-window.lr-keyboard-open #lr-action-buttons,
+            #lr-chat-window.lr-keyboard-open #lr-branding {
+                display: none !important;
+            }
+            #lr-chat-window.lr-keyboard-open #lr-input-area {
+                border-top: 1px solid #eee;
+                padding-bottom: 8px;
             }
             #lr-chat-btn { width: 46px; height: 46px; bottom: 16px; right: 16px; }
             .lr-msg { max-width: 88%; }
@@ -793,9 +804,9 @@
             #lr-input-area { padding: 6px 10px 8px 10px; gap: 6px; }
             #lr-input { font-size: 16px; min-height: 38px; padding: 8px 12px; }
             #lr-send { width: 38px; height: 38px; }
-            #lr-branding { padding: 6px 10px; font-size: 9.5px; }
+            #lr-branding { padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px; font-size: 9.5px; }
             .lr-lead-input { font-size: 16px; }
-            #lr-confirm-modal { border-radius: 20px 20px 0 0; }
+            #lr-confirm-modal { border-radius: 0; }
             .lr-quick-actions { padding-left: 0; align-items: flex-start; gap: 8px; margin-top: 8px; }
             .lr-action-chip { padding: 6px 12px; font-size: 12px; }
             #lr-teaser-bubble {
@@ -1440,10 +1451,10 @@
         const isKeyboardOpen = (_maxVvHeight - vv.height) > 150;
 
         if (isKeyboardOpen) {
-            const topGap = 12;
-            win.style.top = (vv.offsetTop + topGap) + 'px';
+            win.classList.add('lr-keyboard-open');
+            win.style.top = vv.offsetTop + 'px';
             win.style.bottom = 'auto';
-            win.style.height = (vv.height - topGap) + 'px';
+            win.style.height = vv.height + 'px';
             win.style.maxHeight = 'none';
             setTimeout(() => { scrollToBottomIfNear(false); }, 20);
         } else {
@@ -1452,6 +1463,7 @@
     }
 
     function resetChatViewport() {
+        win.classList.remove('lr-keyboard-open');
         win.style.top = '';
         win.style.bottom = '';
         win.style.height = '';
@@ -1527,6 +1539,8 @@
             simulateBotTyping(WELCOME_MESSAGE, true);
         }
 
+        updateTimestamps();
+
         // Bring the latest message into view once the open animation settles
         setTimeout(() => {
             scrollToBottom(false);
@@ -1590,9 +1604,64 @@
     sendBtn.onclick = sendMessage;
 
     function getTime() {
-        const d = new Date();
-        return d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
+        return Date.now();
     }
+
+    function formatExactTime(ts) {
+        try {
+            const d = new Date(ts);
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function formatRelativeTime(ts) {
+        if (typeof ts !== 'number' || !Number.isFinite(ts)) {
+            return (typeof ts === 'string' && ts.trim()) ? ts : 'Just now';
+        }
+        const nowMs = Date.now();
+        const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+        if (diffSec < 60) return 'Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin === 1) return '1 min ago';
+        if (diffMin < 60) return `${diffMin} mins ago`;
+
+        const now = new Date(nowMs);
+        const sent = new Date(ts);
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const yesterdayStart = todayStart - 86400000;
+
+        if (ts >= todayStart) {
+            const diffHr = Math.floor(diffMin / 60);
+            return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
+        }
+        if (ts >= yesterdayStart) {
+            return 'Yesterday';
+        }
+        const sentDayStart = new Date(sent.getFullYear(), sent.getMonth(), sent.getDate()).getTime();
+        const diffDays = Math.max(2, Math.round((todayStart - sentDayStart) / 86400000));
+        if (diffDays < 7) return `${diffDays} days ago`;
+        return sent.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    }
+
+    function updateTimestamps() {
+        if (!messages) return;
+        const els = messages.querySelectorAll('.lr-timestamp[data-ts]');
+        els.forEach(el => {
+            const ts = Number(el.getAttribute('data-ts'));
+            if (!Number.isFinite(ts)) return;
+            const nextText = formatRelativeTime(ts);
+            if (el.textContent !== nextText) {
+                el.textContent = nextText;
+            }
+        });
+    }
+
+    setInterval(updateTimestamps, 15000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) updateTimestamps();
+    });
 
     function formatText(text) {
         if (!text) return "";
@@ -1631,7 +1700,10 @@
             }).join("");
             html += `<details class="lr-sources-details"><summary class="lr-sources-summary">Sources <svg class="lr-source-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></summary><div class="lr-sources-list">${formatted}</div></details>`;
         }
-        html += `<div class="lr-timestamp">${time}</div></div>`;
+        const tsAttr = (typeof time === 'number' && Number.isFinite(time))
+            ? ` data-ts="${time}" title="${escapeHtml(formatExactTime(time))}"`
+            : '';
+        html += `<div class="lr-timestamp"${tsAttr}>${escapeHtml(formatRelativeTime(time))}</div></div>`;
         return html;
     }
 
@@ -1771,7 +1843,12 @@
         actionButtons.style.display = 'none';
         inputArea.style.display = 'none';
         leadErrorEl.textContent = "";
-        setTimeout(() => { try { leadNameEl.focus(); } catch (e) {} scrollToBottomIfNear(true); }, 100);
+        setTimeout(() => {
+            if (!isMobileView()) {
+                try { leadNameEl.focus(); } catch (e) {}
+            }
+            scrollToBottomIfNear(true);
+        }, 100);
     }
 
     function hideLeadForm(fromPopstate) {
@@ -1987,6 +2064,9 @@
         if (!text) return;
         if (!checkLimits(messageQueue.length)) return;
         input.value = ""; input.style.height = '40px';
+        if (isMobileView() && document.activeElement === input) {
+            input.blur();
+        }
 
         if (isGenerating) {
             messageQueue.push(text);
