@@ -885,7 +885,7 @@
                 </div>
                 <div class="lr-lead-form-subtitle">We'll get back to you as soon as possible.</div>
                 <input type="text" id="lr-lead-name" class="lr-lead-input" placeholder="First name" maxlength="80" autocomplete="given-name" />
-                <input type="text" id="lr-lead-contact" class="lr-lead-input" placeholder="Phone or email" maxlength="120" autocomplete="off" />
+                <input type="text" id="lr-lead-contact" class="lr-lead-input" placeholder="Phone or email" maxlength="120" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
                 <div class="lr-treatment-picker-wrap">
                     <button type="button" id="lr-lead-treatment-btn" class="lr-lead-input lr-treatment-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="Treatment (optional)">
                         <span id="lr-lead-treatment-label" class="lr-treatment-label lr-placeholder">Treatment (optional)</span>
