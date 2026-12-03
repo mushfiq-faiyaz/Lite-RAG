@@ -1,5 +1,5 @@
 # Use a lightweight Python image to stay under Render's 512MB RAM limit
-FROM python:3.10-slim
+FROM python:3.10.22-slim
 
 # Set the working directory
 WORKDIR /app
