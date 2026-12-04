@@ -2112,6 +2112,8 @@
         let streamTextNode = null;
         let typedTextSoFar = "";
         let finalized = false;
+        let charBudget = 0;
+        let lastFrameTime = 0;
 
         function finalizeTurn() {
             if (finalized) return;
@@ -2130,24 +2132,50 @@
         function startTypewriter(targetNode) {
             if (isTypingAnimationActive) return;
             isTypingAnimationActive = true;
-            const interval = setInterval(() => {
-                if (myEpoch !== generationEpoch) {
-                    clearInterval(interval);
+            lastFrameTime = performance.now();
+            charBudget = 0;
+
+            function step(now) {
+                if (!isTypingAnimationActive || myEpoch !== generationEpoch) {
                     isTypingAnimationActive = false;
                     return;
                 }
+
+                const dt = Math.min(now - lastFrameTime, 50);
+                lastFrameTime = now;
+
                 if (textQueue.length > 0) {
-                    const chars = textQueue.splice(0, 2).join('');
-                    typedTextSoFar += chars;
-                    if (targetNode) {
-                        targetNode.innerHTML = formatText(typedTextSoFar);
+                    let charsPerSec = 70;
+                    if (streamDone) {
+                        charsPerSec = Math.max(120, Math.min(260, textQueue.length * 4));
+                    } else if (textQueue.length > 40) {
+                        charsPerSec = 125;
+                    } else if (textQueue.length > 15) {
+                        charsPerSec = 85;
+                    } else if (textQueue.length <= 6) {
+                        charsPerSec = 42;
                     }
+
+                    charBudget += (charsPerSec * dt) / 1000;
+                    const count = Math.min(textQueue.length, Math.floor(charBudget));
+                    if (count > 0) {
+                        charBudget -= count;
+                        const chars = textQueue.splice(0, count).join('');
+                        typedTextSoFar += chars;
+                        if (targetNode) {
+                            targetNode.innerHTML = formatText(typedTextSoFar);
+                        }
+                    }
+                    requestAnimationFrame(step);
+                } else if (!streamDone) {
+                    requestAnimationFrame(step);
                 } else {
-                    clearInterval(interval);
                     isTypingAnimationActive = false;
-                    if (streamDone) finishStreaming();
+                    finishStreaming();
                 }
-            }, 15);
+            }
+
+            requestAnimationFrame(step);
         }
 
         function finishStreaming() {
@@ -2229,6 +2257,13 @@
                     if (event.type === "meta") { meta = event.data; }
                     else if (event.type === "sources") { currentSources = event.data; }
                     else if (event.type === "offer_callback") { shouldOfferCallback = Boolean(event.data); }
+                    else if (event.type === "reset") {
+                        accumulatedText = "";
+                        textQueue = [];
+                        typedTextSoFar = "";
+                        charBudget = 0;
+                        if (streamTextNode) streamTextNode.innerHTML = "";
+                    }
                     else if (event.type === "token") {
                         if (isFirstChunk) {
                             botDiv.classList.remove('lr-typing-bubble');

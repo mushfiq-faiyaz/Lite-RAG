@@ -18,6 +18,7 @@ load_dotenv()
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 FALLBACK_MSG = f"I'm not sure about that. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+ALL_PROVIDERS_FAILED_MSG = f"I'm sorry, I'm having trouble answering right now. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 CALLBACK_OFFER_MSG = "I'm not sure about that. Would you like someone from our clinic to call you back?"
 
 # --- META DETECTION (lead form triggers, emergency bypass) ---
@@ -447,7 +448,7 @@ def ask_bot(question: str, history: list = None, callback_offered: bool = False)
     try:
         answer = call_llm(messages)
     except Exception:
-        return {"answer": fallback_answer, "sources": [], "meta": meta, "offer_callback": can_offer_callback}
+        return {"answer": ALL_PROVIDERS_FAILED_MSG, "sources": [], "meta": meta, "offer_callback": False}
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower() or "not sure" in answer.lower():
         return {"answer": fallback_answer, "sources": [], "meta": meta, "offer_callback": can_offer_callback}
@@ -525,6 +526,10 @@ def stream_bot(question: str, history: list = None, callback_offered: bool = Fal
         full_response = ""
         try:
             for token in stream_llm(messages):
+                if token is None:
+                    full_response = ""
+                    yield {"type": "reset", "data": ""}
+                    continue
                 full_response += token
                 yield {"type": "token", "data": token}
 
@@ -534,9 +539,11 @@ def stream_bot(question: str, history: list = None, callback_offered: bool = Fal
                     _response_cache.popitem(last=False)
 
         except Exception:
-            yield {"type": "offer_callback", "data": can_offer_callback}
-            yield {"type": "token", "data": fallback_answer}
+            if full_response:
+                yield {"type": "reset", "data": ""}
+            yield {"type": "offer_callback", "data": False}
+            yield {"type": "token", "data": ALL_PROVIDERS_FAILED_MSG}
 
     except Exception:
         yield {"type": "offer_callback", "data": False}
-        yield {"type": "token", "data": FALLBACK_MSG}
+        yield {"type": "token", "data": ALL_PROVIDERS_FAILED_MSG}

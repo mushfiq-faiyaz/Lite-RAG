@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 
 # Import config variables
 from client_config import (
-    CLIENT_NAME, CLINIC_ID, CLINIC_EMAIL, BOOKING_URL, PRIVACY_URL,
+    CLIENT_NAME, CLINIC_ID, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, PRIVACY_URL,
     QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
     LEAD_FORM_TREATMENTS,
 )
@@ -151,7 +151,7 @@ def chat(request: Request, req: ChatRequest):
         result["answer"] = answer
         return result
     except Exception as e:
-        return {"answer": "Sorry, an error occurred.", "sources": []}
+        return {"answer": f"I'm sorry, I'm having trouble answering right now. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}.", "sources": []}
 
 
 @app.post("/chat/stream")
@@ -165,6 +165,8 @@ def chat_stream(request: Request, req: ChatRequest):
             if event["type"] == "sources":
                 if event["data"] and len(event["data"]) > 2:
                     event["data"] = event["data"][:2]
+            elif event["type"] == "reset":
+                has_sent_text = False
             elif event["type"] == "token":
                 if "[Source Website:" in event["data"]:
                     event["data"] = event["data"].split("[Source Website:")[0]
@@ -179,7 +181,7 @@ def chat_stream(request: Request, req: ChatRequest):
             yield f"data: {json.dumps(event)}\n\n"
 
         if not has_sent_text:
-            fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
+            fallback = {"type": "token", "data": f"I'm sorry, I'm having trouble answering right now. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."}
             yield f"data: {json.dumps(fallback)}\n\n"
 
     return StreamingResponse(
