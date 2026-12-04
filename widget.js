@@ -65,7 +65,7 @@
         try { store.removeItem(key); } catch (e) {}
     }
 
-    let PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy";
+    let PRIVACY_URL = "https://ranfie.com/privacy";
     const CONSENT_VERSION = "v2";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
     let callbackOffered = safeGet(localStorage, CALLBACK_OFFERED_KEY) === "true";
@@ -975,7 +975,7 @@
     function updatePrivacyLinks() {
         const url = (PRIVACY_URL && PRIVACY_URL.trim() !== "")
             ? PRIVACY_URL.trim()
-            : "https://ragbyranfie.vercel.app/privacy";
+            : "https://ranfie.com/privacy";
         document.querySelectorAll('.lr-privacy-link').forEach(link => {
             link.href = url;
         });

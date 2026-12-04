@@ -16,7 +16,7 @@ CLINIC_PHONE = "0161 234 5678"
 CLINIC_EMAIL = "hello@brightsmile.co.uk"
 CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
 BOOKING_URL = "https://booking.brightsmile.co.uk"
-PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy"
+PRIVACY_URL = "https://ranfie.com/privacy"
 
 # ------------------------------------------
 # WIDGET QUICK ACTIONS
