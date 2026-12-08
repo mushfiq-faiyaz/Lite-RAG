@@ -33,7 +33,7 @@ This is the **only** code file you need to edit. Every section has a plain-Engli
    - `CLINIC_CITY` (the city/town shown on the test page)
    - `CLINIC_PHONE`, `CLINIC_EMAIL`, `CLINIC_ADDRESS`
 2. **Booking & Privacy Links**:
-   - `BOOKING_URL` (their online booking link, or `""` if they don't have one)
+   - `BOOKING_URL` (their online booking link, or `""` if they don't have one—when left empty, patients go straight to the booking request form; when set, patients first choose between **"Book online"** and **"Ask the clinic to contact me"**)
    - `PRIVACY_URL` (link to their privacy policy page)
 3. **Branding, Colours & Logo Avatar**:
    - `PRIMARY_COLOR` and `ACCENT_COLOR` (hex colour codes, e.g. `"#1A1A1A"`)
@@ -52,8 +52,8 @@ This is the **only** code file you need to edit. Every section has a plain-Engli
    - `EMERGENCY_RESPONSE`, `LEGAL_NOTICE_TEXT`, `FOOTER_NOTICE_TEXT`
 7. **Popular Prices (Instant Quick Answers)**:
    - `BROAD_PRICING_RESPONSE`, `POPULAR_PRICES_BULLETS`, and `SPECIFIC_QUICK_PRICES`
-8. **Callback / Lead Form Treatments**:
-   - `LEAD_FORM_TREATMENTS` (the dropdown list in the callback form)
+8. **Booking / Lead Form Treatments**:
+   - `LEAD_FORM_TREATMENTS` (the dropdown list in the booking request form)
 9. **Plan Limits & Message Caps**:
    - `MAX_SESSION_LIMIT`, `MAX_DAILY_LIMIT`, `LIMIT_REACHED_MESSAGE`
    - `CHAT_RATE_LIMIT`, `LEAD_RATE_LIMIT`
@@ -72,7 +72,7 @@ Save **`client_config.py`** when finished.
    - `DATABASE_URL` = the new Neon `-pooler` connection string.
    - `ADMIN_PASSWORD` = a strong, unique password for this clinic's `/dashboard` login.
    - `DASHBOARD_SECRET` = any long random string of letters and numbers (used to keep dashboard logins secure).
-   - `LEAD_NOTIFY_EMAIL` = the email address where new callback/patient requests should be sent.
+   - `LEAD_NOTIFY_EMAIL` = the email address where new booking/patient requests should be sent.
    - `ALLOWED_ORIGINS` = the clinic's live website address(es), separated by commas with **no trailing slash** (for example: `https://oakwooddental.co.uk,https://www.oakwooddental.co.uk`).
    - `GROQ_API_KEY`, `COHERE_API_KEY`, `OPENROUTER_API_KEY` = your AI provider API keys.
    - `RESEND_API_KEY` = your Resend API key for sending lead alert emails.
@@ -105,7 +105,7 @@ Wait until you see: `✅ Success! Database rebuilt with ... chunks.`
    - Check that the test page shows the new clinic's name and city.
    - Click the chat bubble and check the colours, avatar letter/logo, greeting, quick buttons, and legal notice.
    - Ask about **opening hours**, **prices**, **phone/email/address**, **emergency**, and a **specific treatment** from their documents.
-   - Click **Request a callback** and submit a test request.
+   - Click **Book Appointment** and submit a test booking request (if `BOOKING_URL` is set, verify that it lets you choose **"Book online"** or **"Ask the clinic to contact me"**; if `BOOKING_URL` is empty, verify that it opens the booking request form directly).
    - Check that the email arrives at `LEAD_NOTIFY_EMAIL`.
 3. Go to **`http://127.0.0.1:8000/dashboard`**:
    - Check that the clinic's name and colours appear.
@@ -147,4 +147,4 @@ Press **Ctrl + C** in the terminal to stop the local server when done.
      ```
 6. **Final live test**:
    - Open `https://YOUR-RENDER-URL.onrender.com/health` (should show `{"status":"ok"}`).
-   - Open the clinic's live website, send one chat message, and submit one test callback request to confirm everything works end-to-end. Then delete the test request from `https://YOUR-RENDER-URL.onrender.com/dashboard`.
+   - Open the clinic's live website, send one chat message, and submit one test booking request to confirm everything works end-to-end. Then delete the test request from `https://YOUR-RENDER-URL.onrender.com/dashboard`.

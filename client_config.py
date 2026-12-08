@@ -29,8 +29,9 @@ CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
 # 2. BOOKING & PRIVACY LINKS
 # ------------------------------------------------------------------------------
 # Online booking page link. Leave as "" if the clinic does not have one
-# (the button will automatically switch to "Request Appointment").
-BOOKING_URL = "https://booking.brightsmile.co.uk"
+# (patients will go straight to the booking request form; if set, they can
+# choose "Book online" or "Ask the clinic to contact me").
+BOOKING_URL = ""
 
 # Link to the clinic's privacy policy (shown on the consent screen and form).
 PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy"
@@ -145,9 +146,9 @@ SPECIFIC_QUICK_PRICES = {
 
 
 # ------------------------------------------------------------------------------
-# 8. CALLBACK / LEAD FORM TREATMENTS
+# 8. BOOKING / LEAD FORM TREATMENTS
 # ------------------------------------------------------------------------------
-# Options shown in the "Treatment (optional)" dropdown on the callback form.
+# Options shown in the "Treatment (optional)" dropdown on the booking request form.
 LEAD_FORM_TREATMENTS = [
     "General Check-up",
     "Invisalign / Clear Aligners",
@@ -189,13 +190,13 @@ MAX_HISTORY_MESSAGES = 8
 BOOKING_RESPONSE = (
     f"Here is the booking link: [Book online]({BOOKING_URL})"
     if BOOKING_URL and BOOKING_URL.strip()
-    else "We don't have an online booking link at the moment. Please share your details in the form and our team will get in touch to book your visit."
+    else "We don't have an online booking link at the moment. Please share your details in the booking request form and the clinic will contact you to confirm your appointment time."
 )
 
 BOOKING_RULE = (
     f"Append exactly: Here is the booking link: [Book online]({BOOKING_URL})"
     if BOOKING_URL and BOOKING_URL.strip()
-    else "Ask the user to leave their details in the form so the clinic can book their visit."
+    else "Ask the user to leave their details in the booking request form so the clinic can contact them to confirm a time."
 )
 
 INSTANT_ANSWERS = {

@@ -701,6 +701,24 @@
         }
         .lr-callback-offer-btn:hover { filter: brightness(0.92); }
         .lr-callback-offer-btn:active { transform: scale(0.96); }
+        .lr-booking-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .lr-booking-choice-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 600;
+            cursor: pointer; text-decoration: none; font-family: inherit;
+            transition: filter 0.15s, transform 0.1s, background-color 0.15s;
+        }
+        .lr-booking-choice-primary {
+            background: var(--lr-accent, #C0A060); color: white; border: none;
+            box-shadow: 0 2px 6px rgba(192, 160, 96, 0.25);
+        }
+        .lr-booking-choice-primary:hover { filter: brightness(0.92); }
+        .lr-booking-choice-primary:active { transform: scale(0.96); }
+        .lr-booking-choice-secondary {
+            background: #f5f5f5; color: #1d1d1f; border: 1px solid #d4d4d4;
+        }
+        .lr-booking-choice-secondary:hover { background: #eaeaea; }
+        .lr-booking-choice-secondary:active { transform: scale(0.96); }
 
         #lr-input-area { padding: 8px 12px 10px 12px; background: white; display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; }
         #lr-input {
@@ -878,10 +896,10 @@
             <div id="lr-messages"></div>
             <div id="lr-lead-form">
                 <div class="lr-lead-form-header">
-                    <span class="lr-lead-form-title">Request a callback</span>
+                    <span class="lr-lead-form-title">Request an appointment</span>
                     <button id="lr-lead-close" class="lr-lead-close" aria-label="Close">${iconXSmall}</button>
                 </div>
-                <div class="lr-lead-form-subtitle">We'll get back to you as soon as possible.</div>
+                <div class="lr-lead-form-subtitle">This is a booking request. The clinic will contact you to confirm your appointment time.</div>
                 <input type="text" id="lr-lead-name" class="lr-lead-input" placeholder="First name" maxlength="80" autocomplete="given-name" />
                 <input type="text" id="lr-lead-contact" class="lr-lead-input" placeholder="Phone or email" maxlength="120" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
                 <div class="lr-treatment-picker-wrap">
@@ -902,7 +920,7 @@
                     <span>I agree to be contacted about my enquiry. See our <a href="${PRIVACY_URL}" class="lr-privacy-link" target="_blank" rel="noopener">Privacy Policy</a>.</span>
                 </label>
                 <div id="lr-lead-error" class="lr-lead-error"></div>
-                <button id="lr-lead-submit" class="lr-lead-submit">Send</button>
+                <button id="lr-lead-submit" class="lr-lead-submit">Send request</button>
             </div>
             <div id="lr-confirm-modal">
                 <div class="lr-modal-content">
@@ -924,7 +942,6 @@
                 <div class="lr-terms-link"><a href="${PRIVACY_URL}" class="lr-privacy-link" target="_blank" rel="noopener">Privacy Policy</a></div>
             </div>
             <div id="lr-action-buttons">
-                <button class="lr-action-btn lr-btn-enquiry" id="btn-leave-details">Request a callback</button>
                 <button class="lr-action-btn lr-btn-book" id="btn-book-appointment">Book Appointment</button>
             </div>
             <div id="lr-queue-indicator">
@@ -961,15 +978,7 @@
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
-    const leaveDetailsBtn = document.getElementById('btn-leave-details');
     const bookApptBtn = document.getElementById('btn-book-appointment');
-    function updateBookingButtonLabel() {
-        if (!bookApptBtn) return;
-        bookApptBtn.textContent = (BOOKING_URL && BOOKING_URL.trim() !== "")
-            ? "Book Appointment"
-            : "Request Appointment";
-    }
-    updateBookingButtonLabel();
     function updatePrivacyLinks() {
         const url = (PRIVACY_URL && PRIVACY_URL.trim() !== "")
             ? PRIVACY_URL.trim()
@@ -1323,7 +1332,6 @@
             if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
             if (typeof data.booking_url !== 'undefined') {
                 BOOKING_URL = (data.booking_url || "").trim();
-                updateBookingButtonLabel();
             }
             if (typeof data.privacy_url !== 'undefined' && (data.privacy_url || "").trim() !== "") {
                 PRIVACY_URL = data.privacy_url.trim();
@@ -1714,11 +1722,18 @@
         return html;
     }
 
-    function buildBubbleInner(role, text, time, sources, hasCallbackOffer = false, isError = false) {
+    function buildBubbleInner(role, text, time, sources, hasCallbackOffer = false, isError = false, hasBookingChoice = false) {
         const hasSrc = role === 'bot' && sources && sources.length > 0;
         let html = `<div class="lr-msg-text${isError ? ' lr-msg-error' : ''}">${formatText(text)}`;
         if (hasCallbackOffer) {
             html += `<div class="lr-callback-offer"><button type="button" class="lr-callback-offer-btn">Request a callback</button></div>`;
+        }
+        if (hasBookingChoice && BOOKING_URL && BOOKING_URL.trim() !== "") {
+            html += `<div class="lr-booking-choices"><a href="${escapeHtml(BOOKING_URL.trim())}" target="_blank" rel="noopener noreferrer" class="lr-booking-choice-btn lr-booking-choice-primary">Book online</a>`;
+            if (!leadSubmitted) {
+                html += `<button type="button" class="lr-booking-choice-btn lr-booking-choice-secondary">Ask the clinic to contact me</button>`;
+            }
+            html += `</div>`;
         }
         html += `<span class="lr-pad ${hasSrc ? 'lr-has-src' : ''}"></span></div>`;
         html += `<div class="lr-msg-footer">`;
@@ -1736,7 +1751,7 @@
         return html;
     }
 
-    function renderMessage(role, text, time, sources = [], hasCallbackOffer = false, isError = false) {
+    function renderMessage(role, text, time, sources = [], hasCallbackOffer = false, isError = false, hasBookingChoice = false) {
         if (role === 'system') {
             const row = document.createElement('div');
             row.className = 'lr-system-msg-row';
@@ -1748,13 +1763,19 @@
         const row = document.createElement('div');
         row.className = `lr-msg-row ${uiRole}`;
         const avatar = uiRole === 'user' ? '' : getBotAvatarHtml();
-        row.innerHTML = avatar + `<div class="lr-msg ${uiRole}">${buildBubbleInner(uiRole, text, time, sources, hasCallbackOffer, isError)}</div>`;
+        row.innerHTML = avatar + `<div class="lr-msg ${uiRole}">${buildBubbleInner(uiRole, text, time, sources, hasCallbackOffer, isError, hasBookingChoice)}</div>`;
         messages.appendChild(row);
 
         if (hasCallbackOffer) {
             const cbBtn = row.querySelector('.lr-callback-offer-btn');
             if (cbBtn) {
                 cbBtn.onclick = () => showLeadForm("Request a callback");
+            }
+        }
+        if (hasBookingChoice) {
+            const contactBtn = row.querySelector('.lr-booking-choice-secondary');
+            if (contactBtn) {
+                contactBtn.onclick = () => showLeadForm("Request an appointment");
             }
         }
         return row;
@@ -1770,6 +1791,7 @@
 
     const svgIcons = {
         "book appointment": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
+        "book visit": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
         "treatment pricing": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
         "emergency dentist": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19 8h-2v3h-3v2h3v3h2v-3h3v-2h-3V8z"></path><path d="M12 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10"></path></svg>`,
         "opening hours": `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
@@ -1797,12 +1819,14 @@
                         if (data.keywords.some(kw => lowerAction.includes(kw))) { instantResponse = data.response; break; }
                     }
                 }
-                if (lowerAction.includes("book appointment")) {
+                let showBookingChoice = false;
+                if (lowerAction.includes("book appointment") || lowerAction.includes("book visit")) {
                     if (BOOKING_URL && BOOKING_URL.trim() !== "") {
-                        instantResponse = `Here is the booking link: [Book online](${BOOKING_URL})`;
+                        instantResponse = "How would you like to book? You can book online or ask the clinic to contact you.";
+                        showBookingChoice = true;
                     } else {
-                        instantResponse = "Please fill in your details in the form to book your visit.";
-                        showLeadForm("Book your visit");
+                        instantResponse = "I've opened the booking request form below. Please enter your details and the clinic will contact you to confirm your appointment time.";
+                        showLeadForm("Request an appointment");
                     }
                 } else if (!instantResponse) {
                     // Fall through to backend RAG / fast-path if config hasn't loaded yet
@@ -1812,8 +1836,8 @@
                     const userRow = renderMessage('user', action, t);
                     chatLog.push({ role: 'user', content: action, time: t });
                     const bt = getTime();
-                    renderMessage('bot', instantResponse, bt);
-                    chatLog.push({ role: 'assistant', content: instantResponse, time: bt });
+                    renderMessage('bot', instantResponse, bt, [], false, false, showBookingChoice);
+                    chatLog.push({ role: 'assistant', content: instantResponse, time: bt, hasBookingChoice: showBookingChoice });
                     saveChat();
                     rebuildConversationHistory();
                     scrollMessageIntoView(userRow);
@@ -1860,7 +1884,7 @@
         return null;
     }
 
-    function showLeadForm(title = "Request a callback") {
+    function showLeadForm(title = "Request an appointment") {
         if (leadSubmitted) return;
         const titleEl = document.querySelector('.lr-lead-form-title');
         if (titleEl) titleEl.textContent = title;
@@ -1883,7 +1907,7 @@
         const pickerWasOpen = isTreatmentPickerOpen();
         closeTreatmentPicker(true);
         leadForm.classList.remove('lr-visible');
-        actionButtons.style.display = 'flex';
+        actionButtons.style.display = (leadSubmitted && !(BOOKING_URL && BOOKING_URL.trim() !== "")) ? 'none' : 'flex';
         inputArea.style.display = 'flex';
         if (fromPopstate !== true) {
             popHistoryLayers(pickerWasOpen ? 2 : 1);
@@ -1891,11 +1915,20 @@
     }
 
     leadCloseBtn.onclick = hideLeadForm;
-    leaveDetailsBtn.onclick = () => showLeadForm("Request a callback");
 
     if (bookApptBtn) {
         bookApptBtn.onclick = () => {
-            showLeadForm("Book your visit");
+            if (BOOKING_URL && BOOKING_URL.trim() !== "") {
+                const bt = getTime();
+                const choiceMsg = "How would you like to book? You can book online or ask the clinic to contact you.";
+                renderMessage('bot', choiceMsg, bt, [], false, false, true);
+                chatLog.push({ role: 'assistant', content: choiceMsg, time: bt, hasBookingChoice: true });
+                saveChat();
+                rebuildConversationHistory();
+                scrollToBottom(true);
+            } else {
+                showLeadForm("Request an appointment");
+            }
         };
     }
 
@@ -1924,17 +1957,16 @@
                 if (res.status === 429) leadErrorEl.textContent = "Too many submissions. Please try again in a few minutes.";
                 else { const data = await res.json().catch(() => ({})); leadErrorEl.textContent = data.detail || "Something went wrong. Please call us directly."; }
                 leadSubmitBtn.disabled = false;
-                leadSubmitBtn.textContent = "Send";
+                leadSubmitBtn.textContent = "Send request";
                 return;
             }
             leadSubmitted = true;
             safeSet(localStorage, LEAD_SUBMITTED_KEY, "true");
             leadSubmitBtn.disabled = false;
-            leadSubmitBtn.textContent = "Send";
+            leadSubmitBtn.textContent = "Send request";
             hideLeadForm();
-            leaveDetailsBtn.style.display = 'none';
             const t = getTime();
-            const msg = `Thank you, ${name}. I've sent your details to our team and they'll be in touch soon.`;
+            const msg = `Thank you, ${name}. We've sent your booking request to the clinic, and they'll contact you to confirm your appointment time.`;
             renderMessage('bot', msg, t);
             chatLog.push({ role: 'assistant', content: msg, time: t });
             saveChat();
@@ -1948,7 +1980,7 @@
         } catch (e) {
             leadErrorEl.textContent = "Connection error. Please call us directly.";
             leadSubmitBtn.disabled = false;
-            leadSubmitBtn.textContent = "Send";
+            leadSubmitBtn.textContent = "Send request";
         }
     };
 
@@ -2002,12 +2034,9 @@
             conversationHistory = [];
         } else {
             legalContainer.style.display = "none";
-            actionButtons.style.display = "flex";
+            actionButtons.style.display = (leadSubmitted && !(BOOKING_URL && BOOKING_URL.trim() !== "")) ? 'none' : 'flex';
             inputArea.style.display = "flex";
             input.disabled = false; sendBtn.disabled = false;
-            if (leadSubmitted) {
-                leaveDetailsBtn.style.display = 'none';
-            }
             let parsedLog = null;
             if (saved) {
                 try {
@@ -2019,7 +2048,7 @@
                 chatLog = parsedLog;
                 rebuildConversationHistory();
                 sessionCount = chatLog.filter(m => m.role === 'user').length;
-                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted, Boolean(msg.isError)));
+                chatLog.forEach(msg => renderMessage(msg.role, msg.content, msg.time, msg.sources, msg.hasCallbackOffer && !leadSubmitted, Boolean(msg.isError), Boolean(msg.hasBookingChoice)));
                 if (!chatLog.some(m => m.role === 'user') && chatLog.some(m => m.role === 'assistant')) {
                     renderQuickActions();
                 }
@@ -2076,7 +2105,8 @@
         safeRemove(localStorage, LEAD_SUBMITTED_KEY);
         callbackOffered = false;
         chatLog = []; conversationHistory = []; sessionCount = 0; isTypingGreeting = false;
-        leadSubmitted = false; hideLeadForm(); leaveDetailsBtn.style.display = '';
+        leadSubmitted = false; hideLeadForm();
+        actionButtons.style.display = 'flex';
         resetTreatmentPicker();
         loadChat();
         isTypingGreeting = true;
@@ -2230,28 +2260,37 @@
                 }
             }
 
-            chatLog.push({ role: 'assistant', content: finalText, time: timeBot, sources: currentSources, hasCallbackOffer: displayOfferBtn });
+            // Callback & Booking intent:
+            // When a visitor asks for callback or booking, offer booking choice (if link exists) or open the form
+            const lowerUserText = text.toLowerCase();
+            const isCallbackReq = Boolean(meta.callback_intent || /\b(call\s*back|call\s+me(\s+back)?|request\s+a\s+call\s*back|speak\s+to\s+someone|leave\s+(my\s+)?details|contact\s+me)\b/i.test(lowerUserText));
+            const isBookingReq = Boolean(meta.booking_intent || /\b(wanna\s+book|want\s+to\s+book|book\s+(an?\s+)?appointment|book\s+(a\s+)?visit|book\s+online|book\s+now|make\s+an?\s+appointment|schedule\s+an?\s+appointment)\b/i.test(lowerUserText));
+            const hasBookingUrl = Boolean(BOOKING_URL && BOOKING_URL.trim() !== "");
+            const showBookingChoice = !meta.emergency && !isCallbackReq && isBookingReq && hasBookingUrl;
+
+            chatLog.push({ role: 'assistant', content: finalText, time: timeBot, sources: currentSources, hasCallbackOffer: displayOfferBtn, hasBookingChoice: showBookingChoice });
             saveChat();
             rebuildConversationHistory();
 
-            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources, displayOfferBtn);
+            botDiv.innerHTML = buildBubbleInner('bot', finalText, timeBot, currentSources, displayOfferBtn, false, showBookingChoice);
             if (displayOfferBtn) {
                 const cbBtn = botDiv.querySelector('.lr-callback-offer-btn');
                 if (cbBtn) {
                     cbBtn.onclick = () => showLeadForm("Request a callback");
                 }
             }
-            // Callback & Booking intent:
-            // When a visitor asks for callback or booking, start the details form
-            const lowerUserText = text.toLowerCase();
-            const isCallbackReq = Boolean(meta.callback_intent || /\b(call\s*back|call\s+me(\s+back)?|request\s+a\s+call\s*back|speak\s+to\s+someone|leave\s+(my\s+)?details|contact\s+me)\b/i.test(lowerUserText));
-            const isBookingReq = Boolean(meta.booking_intent || /\b(wanna\s+book|want\s+to\s+book|book\s+(an?\s+)?appointment|book\s+(a\s+)?visit|book\s+online|book\s+now|make\s+an?\s+appointment|schedule\s+an?\s+appointment)\b/i.test(lowerUserText));
+            if (showBookingChoice) {
+                const contactBtn = botDiv.querySelector('.lr-booking-choice-secondary');
+                if (contactBtn) {
+                    contactBtn.onclick = () => showLeadForm("Request an appointment");
+                }
+            }
 
             if (!meta.emergency && !leadSubmitted) {
                 if (isCallbackReq) {
                     showLeadForm("Request a callback");
-                } else if (isBookingReq) {
-                    showLeadForm("Book your visit");
+                } else if (isBookingReq && !hasBookingUrl) {
+                    showLeadForm("Request an appointment");
                 }
             }
             finalizeTurn();

@@ -245,7 +245,9 @@ def check_fast_path(question: str):
     # Booking intent check (when asking to book)
     is_booking = (any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in BOOKING_PHRASES) or bool(re.search(r'\b(wanna\s+book|want\s+to\s+book|book\s+(an?\s+)?appointment|make\s+an?\s+appointment|schedule\s+an?\s+appointment)\b', q))) and not is_callback
     if is_booking and not any(w in q for w in ["what", "how", "link", "url", "where"]):
-        return "I've opened the booking form below. Please enter your details to arrange your visit."
+        if BOOKING_URL and BOOKING_URL.strip():
+            return "How would you like to book? You can book online or ask the clinic to contact you."
+        return "I've opened the booking request form below. Please enter your details and the clinic will contact you to confirm your appointment time."
 
     # 2. SMART RANKING CHECK (Only triggers if "best" AND "dentist/doctor/staff" are used together)
     rank_words = ["best", "top", "most famous", "recommended"]
