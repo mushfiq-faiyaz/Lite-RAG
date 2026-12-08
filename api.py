@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from html import escape
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,9 +21,13 @@ from dotenv import load_dotenv
 
 # Import config variables
 from client_config import (
-    CLIENT_NAME, CLINIC_ID, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, PRIVACY_URL,
-    QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
-    LEAD_FORM_TREATMENTS,
+    CLIENT_NAME, CLINIC_ID, CLINIC_CITY, CLINIC_PHONE, CLINIC_EMAIL, BOOKING_URL, PRIVACY_URL,
+    QUICK_ACTIONS, WELCOME_MESSAGE, TEASER_BUBBLE_TEXT, INSTANT_ANSWERS,
+    LEAD_FORM_TREATMENTS, PRIMARY_COLOR, ACCENT_COLOR,
+    BOT_AVATAR_LETTER, BOT_AVATAR_IMAGE_URL, POWERED_BY_TEXT,
+    LEGAL_NOTICE_TEXT, FOOTER_NOTICE_TEXT,
+    MAX_SESSION_LIMIT, MAX_DAILY_LIMIT, LIMIT_REACHED_MESSAGE,
+    MAX_HISTORY_MESSAGES, CHAT_RATE_LIMIT, LEAD_RATE_LIMIT,
 )
 
 load_dotenv()
@@ -86,7 +91,11 @@ app.include_router(dashboard_router)
 @app.get("/")
 @app.head("/")
 def serve_index():
-    return FileResponse("test.html")
+    with open("test.html", "r", encoding="utf-8") as f:
+        html = f.read()
+    html = html.replace("{{CLIENT_NAME}}", escape(CLIENT_NAME))
+    html = html.replace("{{CLINIC_CITY}}", escape(CLINIC_CITY))
+    return HTMLResponse(content=html)
 
 
 @app.get("/health")
@@ -105,11 +114,23 @@ def get_config():
     return {
         "client_name": CLIENT_NAME,
         "quick_actions": QUICK_ACTIONS,
-        "welcome_message": WELCOME_MESSAGE if 'WELCOME_MESSAGE' in globals() else "Hi! Ask me anything about our treatments, prices or opening hours.",
+        "welcome_message": WELCOME_MESSAGE,
+        "teaser_bubble_text": TEASER_BUBBLE_TEXT,
         "instant_answers": INSTANT_ANSWERS,
         "lead_form_treatments": LEAD_FORM_TREATMENTS,
         "booking_url": BOOKING_URL or "",
         "privacy_url": PRIVACY_URL or "",
+        "primary_color": PRIMARY_COLOR,
+        "accent_color": ACCENT_COLOR,
+        "bot_avatar_letter": BOT_AVATAR_LETTER,
+        "bot_avatar_image_url": BOT_AVATAR_IMAGE_URL or "",
+        "powered_by_text": POWERED_BY_TEXT,
+        "legal_notice_text": LEGAL_NOTICE_TEXT,
+        "footer_notice_text": FOOTER_NOTICE_TEXT,
+        "max_session_limit": MAX_SESSION_LIMIT,
+        "max_daily_limit": MAX_DAILY_LIMIT,
+        "limit_reached_message": LIMIT_REACHED_MESSAGE,
+        "max_history_messages": MAX_HISTORY_MESSAGES,
     }
 
 
@@ -135,7 +156,7 @@ def health():
 
 
 @app.post("/chat")
-@limiter.limit("10/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def chat(request: Request, req: ChatRequest):
     try:
         result = ask_bot(req.message, req.history, req.callback_offered or False)
@@ -155,7 +176,7 @@ def chat(request: Request, req: ChatRequest):
 
 
 @app.post("/chat/stream")
-@limiter.limit("10/minute")
+@limiter.limit(CHAT_RATE_LIMIT)
 def chat_stream(request: Request, req: ChatRequest):
 
     def event_generator():
@@ -196,7 +217,7 @@ def chat_stream(request: Request, req: ChatRequest):
 
 
 @app.post("/lead")
-@limiter.limit("3/5 minutes")
+@limiter.limit(LEAD_RATE_LIMIT)
 def capture_lead(request: Request, req: LeadRequest, background_tasks: BackgroundTasks):
 
     # --- Validation ---

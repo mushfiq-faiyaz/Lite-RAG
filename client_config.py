@@ -1,37 +1,153 @@
-# ==========================================
-# CLIENT CONFIGURATION
-# ==========================================
+# ==============================================================================
+# CLINIC SETTINGS — THE ONLY CODE FILE YOU NEED TO EDIT FOR A NEW CLINIC
+# ==============================================================================
+# Change the values below for each new clinic.
+# Secret keys, passwords, database URL, and allowed website addresses go in .env
+# (and in Render's Environment Variables), NOT in this file.
 
-import os
-from dotenv import load_dotenv
 
-load_dotenv()
-
-# ------------------------------------------
-# CLINIC IDENTITY (multi-tenant key)
-# ------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. CLINIC IDENTITY & CONTACT DETAILS
+# ------------------------------------------------------------------------------
+# Short unique ID for this clinic (lowercase letters and underscores, no spaces).
+# Used to keep this clinic's leads separate in the database.
 CLINIC_ID = "bright_smile_dental"
+
+# The clinic's name shown in the chat header, dashboard, and test page.
 CLIENT_NAME = "Bright Smile Dental"
+
+# City or area shown on the built-in test page.
+CLINIC_CITY = "Manchester"
+
+# Main phone number, email address, and street address for the clinic.
 CLINIC_PHONE = "0161 234 5678"
 CLINIC_EMAIL = "hello@brightsmile.co.uk"
 CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
-BOOKING_URL = "https://booking.brightsmile.co.uk"
-PRIVACY_URL = "https://ranfie.com/privacy"
 
-# ------------------------------------------
-# WIDGET QUICK ACTIONS
-# ------------------------------------------
+
+# ------------------------------------------------------------------------------
+# 2. BOOKING & PRIVACY LINKS
+# ------------------------------------------------------------------------------
+# Online booking page link. Leave as "" if the clinic does not have one
+# (the button will automatically switch to "Request Appointment").
+BOOKING_URL = "https://booking.brightsmile.co.uk"
+
+# Link to the clinic's privacy policy (shown on the consent screen and form).
+PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy"
+
+
+# ------------------------------------------------------------------------------
+# 3. BRANDING, COLOURS & LOGO AVATAR
+# ------------------------------------------------------------------------------
+# Main dark/header colour and highlight/accent colour (hex codes).
+PRIMARY_COLOR = "#1A1A1A"
+ACCENT_COLOR = "#C0A060"
+
+# Single letter shown inside the round bot avatar next to chat replies.
+BOT_AVATAR_LETTER = "B"
+
+# Optional: web link to a small square logo image (leave "" to use the letter above).
+BOT_AVATAR_IMAGE_URL = ""
+
+# Small branding label shown on the welcome notice screen.
+POWERED_BY_TEXT = "Powered by RanFie"
+
+# Kept for compatibility (uses the colours above).
+WIDGET_COLORS = {"primary": PRIMARY_COLOR, "background": "#ffffff", "text": "#1f2937"}
+
+
+# ------------------------------------------------------------------------------
+# 4. GREETING & QUICK ACTION BUTTONS
+# ------------------------------------------------------------------------------
+# First message the bot types when a visitor opens the chat.
+WELCOME_MESSAGE = "Hi! Ask me anything about our treatments, prices or opening hours."
+
+# Small speech bubble shown next to the chat button before it is opened.
+TEASER_BUBBLE_TEXT = "Have a question? Ask me"
+
+# Reply when a visitor just says "hi" or "hello".
+GREETING_REPLY = "Hello! How can I help you today?"
+
+# Suggested question buttons shown at the start of a new chat.
 QUICK_ACTIONS = [
     "Treatment Pricing",
     "Emergency Dentist",
-    "Opening Hours"
+    "Opening Hours",
 ]
 
-MAX_HISTORY_MESSAGES = 8
 
-# ------------------------------------------
-# LEAD CAPTURE FORM
-# ------------------------------------------
+# ------------------------------------------------------------------------------
+# 5. OPENING HOURS
+# ------------------------------------------------------------------------------
+# Full weekday opening hours reply.
+OPENING_HOURS_WEEKDAY = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+
+# Short summary of opening hours used in the AI's instructions.
+OPENING_HOURS_SUMMARY = "Monday to Friday from 8:30 am to 5:30 pm (late opening available on Wednesdays). Closed Saturdays and Sundays."
+
+# Reply when asked about evenings / late nights.
+OPENING_HOURS_EVENING = "We close at 5:30 pm, so we are not open in the evening. However, we do have late opening available on Wednesdays."
+
+# Reply when asked about Saturdays, Sundays, or weekends.
+OPENING_HOURS_WEEKEND = "No, we are closed on Saturdays and Sundays. For out-of-hours emergencies, please call NHS 111."
+
+# Reply when someone asks about opening hours AND emergencies together.
+OPENING_HOURS_EMERGENCY = f"We are open Monday to Friday 8:30 am to 5:30 pm. For out-of-hours emergencies, please call NHS 111. During clinic hours, call {CLINIC_PHONE} (or 999 if severe)."
+
+
+# ------------------------------------------------------------------------------
+# 6. EMERGENCY WORDING
+# ------------------------------------------------------------------------------
+# Local emergency phone number (e.g. "999" in the UK, "911" in the US).
+EMERGENCY_NUMBER = "999"
+
+# Instant reply when a visitor mentions an emergency or severe pain/bleeding.
+EMERGENCY_RESPONSE = (
+    f"This sounds like a dental emergency. If you have trouble swallowing, breathing, "
+    f"severe swelling, or a knocked-out tooth, call {EMERGENCY_NUMBER} or go to A&E immediately. "
+    f"Otherwise, call the clinic at {CLINIC_PHONE}."
+)
+
+# Short notice shown before starting the chat and in the chat footer.
+LEGAL_NOTICE_TEXT = f"AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call {EMERGENCY_NUMBER}."
+FOOTER_NOTICE_TEXT = f"AI assistant · Confirm prices with clinic · Emergency? {EMERGENCY_NUMBER}"
+
+
+# ------------------------------------------------------------------------------
+# 7. POPULAR PRICES (INSTANT QUICK ANSWERS)
+# ------------------------------------------------------------------------------
+# Summary shown when someone asks for "prices", "pricing", or "treatment pricing".
+BROAD_PRICING_RESPONSE = (
+    "We offer a range of treatments. Here are some popular options:\n"
+    "- Dental Check-up: £80\n"
+    "- Invisalign: from £1900\n"
+    "- Dental Implants: £3400\n"
+    "- Teeth Whitening: £460\n\n"
+    "Would you like the price for a specific treatment? I have the full fee guide."
+)
+
+# Short price list appended when someone asks for prices plus hours/address/phone/email.
+POPULAR_PRICES_BULLETS = (
+    "Our popular treatment prices include:\n"
+    "- Dental Check-up: £80\n"
+    "- Invisalign: from £1900\n"
+    "- Dental Implants: £3400\n"
+    "- Teeth Whitening: £460"
+)
+
+# Instant replies for single-treatment price questions.
+SPECIFIC_QUICK_PRICES = {
+    "pricing_checkup": "A Dental Check-up is £80. Would you like to book an appointment?",
+    "pricing_invisalign": "Invisalign starts from £1900. Would you like to book a consultation?",
+    "pricing_implants": "Dental Implants are £3400. Would you like to book a consultation?",
+    "pricing_whitening": "Teeth Whitening is £460 (Home kit: £460, In-office laser whitening: £630). Would you like to book an appointment?",
+}
+
+
+# ------------------------------------------------------------------------------
+# 8. CALLBACK / LEAD FORM TREATMENTS
+# ------------------------------------------------------------------------------
+# Options shown in the "Treatment (optional)" dropdown on the callback form.
 LEAD_FORM_TREATMENTS = [
     "General Check-up",
     "Invisalign / Clear Aligners",
@@ -47,11 +163,28 @@ LEAD_FORM_TREATMENTS = [
     "Other",
 ]
 
-# ------------------------------------------
-# DASHBOARD AUTH (secrets from .env)
-# ------------------------------------------
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
-DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
+
+# ------------------------------------------------------------------------------
+# 9. PLAN LIMITS & MESSAGE CAPS
+# ------------------------------------------------------------------------------
+# Maximum messages a visitor can send in one browser session, and per day.
+MAX_SESSION_LIMIT = 12
+MAX_DAILY_LIMIT = 8
+
+# Message shown in the chat box when a visitor hits their session or daily limit.
+LIMIT_REACHED_MESSAGE = "Limit reached. Please call the clinic."
+
+# Server-side spam protection limits per visitor IP.
+CHAT_RATE_LIMIT = "10/minute"
+LEAD_RATE_LIMIT = "3/5 minutes"
+
+# How many past messages the widget keeps in conversation context.
+MAX_HISTORY_MESSAGES = 8
+
+
+# ==============================================================================
+# AUTO-BUILT SETTINGS BELOW — YOU DO NOT NORMALLY NEED TO EDIT THESE
+# ==============================================================================
 
 BOOKING_RESPONSE = (
     f"Here is the booking link: [Book online]({BOOKING_URL})"
@@ -65,53 +198,50 @@ BOOKING_RULE = (
     else "Ask the user to leave their details in the form so the clinic can book their visit."
 )
 
-# ------------------------------------------
-# INSTANT FAST-PATH ANSWERS
-# ------------------------------------------
 INSTANT_ANSWERS = {
     "location": {
         "keywords": ["where", "located", "address", "postcode", "situated", "find you"],
-        "response": f"Our clinic is located at {CLINIC_ADDRESS}."
+        "response": f"Our clinic is located at {CLINIC_ADDRESS}.",
     },
     "phone": {
         "keywords": ["phone", "phone number", "call you", "telephone", "contact number", "call us"],
-        "response": f"You can call us on {CLINIC_PHONE}."
+        "response": f"You can call us on {CLINIC_PHONE}.",
     },
     "email": {
         "keywords": ["email", "mail you", "contact email", "email address", "mail us"],
-        "response": f"You can email us at {CLINIC_EMAIL}."
+        "response": f"You can email us at {CLINIC_EMAIL}.",
     },
     "booking_link": {
         "keywords": ["booking link", "book online", "how to book", "booking url", "booking", "book appointment"],
-        "response": BOOKING_RESPONSE
+        "response": BOOKING_RESPONSE,
     },
     "broad_pricing": {
         "keywords": ["treatment pricing", "price list", "all prices", "pricing"],
-        "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide."
+        "response": BROAD_PRICING_RESPONSE,
     },
     "emergency_info": {
         "keywords": ["emergency dentist", "emergency"],
-        "response": f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+        "response": EMERGENCY_RESPONSE,
     },
     "hours_weekend": {
         "keywords": ["saturday", "sunday", "weekend"],
-        "response": "No, we are closed on Saturdays and Sundays. For out-of-hours emergencies, please call NHS 111."
+        "response": OPENING_HOURS_WEEKEND,
     },
     "hours_evening": {
         "keywords": ["evening", "night", "late"],
-        "response": "We close at 5:30 pm, so we are not open in the evening. However, we do have late opening available on Wednesdays."
+        "response": OPENING_HOURS_EVENING,
     },
     "hours_weekday": {
         "keywords": ["hours", "open", "time", "monday", "tuesday", "wednesday", "thursday", "friday", "opening hours"],
-        "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
-    }
+        "response": OPENING_HOURS_WEEKDAY,
+    },
 }
 
 CLINIC_INFO = f"""CLINIC INFORMATION (SAVED QUICK ANSWERS):
 - Phone: {CLINIC_PHONE}
 - Email: {CLINIC_EMAIL}
 - Address: {CLINIC_ADDRESS}
-- Opening Hours: Monday to Friday from 8:30 am to 5:30 pm (late opening available on Wednesdays). Closed Saturdays and Sundays.
+- Opening Hours: {OPENING_HOURS_SUMMARY}
 - Online Booking: {BOOKING_RESPONSE}
 """
 
@@ -142,6 +272,3 @@ RULES:
 - Booking: you cannot book. {BOOKING_RULE}
 - Unknown answer: say "I'm not sure about that" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """
-
-WIDGET_COLORS = {"primary": "#1A1A1A", "background": "#ffffff", "text": "#1f2937"}
-WELCOME_MESSAGE = "Hi! Ask me anything about our treatments, prices or opening hours."

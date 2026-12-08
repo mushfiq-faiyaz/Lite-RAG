@@ -4,15 +4,21 @@ Uses HMAC-signed tokens — no JWT libs, no cookies, survives Render restarts.
 """
 import hmac
 import hashlib
+import os
 import time
 from collections import defaultdict
+from dotenv import load_dotenv
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from client_config import CLINIC_ID, CLIENT_NAME, ADMIN_PASSWORD, DASHBOARD_SECRET
+from client_config import CLINIC_ID, CLIENT_NAME
 from leads_db import get_leads, update_lead_status, delete_lead
 from security import get_client_ip
+
+load_dotenv()
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
 
 router = APIRouter()
 

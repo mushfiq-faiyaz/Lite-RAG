@@ -1003,7 +1003,7 @@
                 <circle cx="12" cy="16" r="1.5"></circle>
             </svg>
         </div>
-        <h1 id="login-clinic-name">Bright Smile Dental</h1>
+        <h1 id="login-clinic-name">Clinic Dashboard</h1>
         <p class="subtitle">Clinic Lead & Patient Management</p>
         
         <input type="password" id="password-input" placeholder="Enter clinic dashboard password" autocomplete="current-password" autofocus />
@@ -1029,7 +1029,7 @@
                 </svg>
             </div>
             <h1>
-                <span id="topbar-clinic-name">Bright Smile Dental</span>
+                <span id="topbar-clinic-name">Clinic Dashboard</span>
                 <span class="portal-tag">Leads Portal</span>
             </h1>
         </div>
@@ -1708,15 +1708,25 @@
         setFilter("all");
     });
 
+    function applyBrandConfig(d) {
+        if (d.client_name) setClientName(d.client_name);
+        if (d.primary_color) {
+            document.documentElement.style.setProperty("--charcoal-800", d.primary_color);
+        }
+        if (d.accent_color) {
+            document.documentElement.style.setProperty("--gold-500", d.accent_color);
+            document.documentElement.style.setProperty("--status-new-dot", d.accent_color);
+        }
+    }
+
+    fetch(API_BASE + "/config")
+        .then(r => r.json())
+        .then(applyBrandConfig)
+        .catch(() => {});
+
     // Auto-login if token already in sessionStorage
     if (getToken()) {
         showDashboard();
-    } else {
-        // Fetch public clinic name
-        fetch(API_BASE + "/config")
-            .then(r => r.json())
-            .then(d => { if (d.client_name) setClientName(d.client_name); })
-            .catch(() => {});
     }
 })();
 </script>

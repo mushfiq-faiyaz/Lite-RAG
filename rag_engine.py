@@ -8,7 +8,10 @@ from dotenv import load_dotenv
 from rank_bm25 import BM25Okapi
 from client_config import (
     SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, CLINIC_ADDRESS,
-    BOOKING_URL, BOOKING_RESPONSE, INSTANT_ANSWERS
+    BOOKING_URL, BOOKING_RESPONSE, INSTANT_ANSWERS,
+    GREETING_REPLY, OPENING_HOURS_SUMMARY, OPENING_HOURS_EMERGENCY,
+    EMERGENCY_NUMBER, EMERGENCY_RESPONSE,
+    POPULAR_PRICES_BULLETS, SPECIFIC_QUICK_PRICES,
 )
 from llm_client import call_llm, stream_llm
 from security import is_blocked, SAFE_REPLY
@@ -224,7 +227,7 @@ def check_fast_path(question: str):
     # 0. Generic Greetings (only when greeting is by itself, not attached to a question)
     clean_greeting = re.sub(r'[^\w\s]', '', q).strip()
     if clean_greeting in ["hello", "hi", "hey", "good morning", "good afternoon", "good evening"]:
-        return "Hello! How can I help you today?"
+        return GREETING_REPLY
     if clean_greeting in ["thank", "thanks", "thank you", "thanks a lot", "thank you very much"]:
         return "You're welcome! Let me know if you need anything else."
 
@@ -232,7 +235,7 @@ def check_fast_path(question: str):
     emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"]
     if any(w in q for w in emergency_keywords):
         if not any(w in q for w in ["last year", "past", "previously", "used to", "no bleeding", "not bleeding", "no swelling", "not swelling", "no pain"]):
-            return f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+            return EMERGENCY_RESPONSE
 
     # Callback intent check
     is_callback = any(re.search(r'\b' + re.escape(p) + r'\b', q) for p in CALLBACK_PHRASES) or bool(re.search(r'\b(call\s*back|call\s+me(\s+back)?|request\s+a\s+call\s*back|speak\s+to\s+someone|leave\s+(my\s+)?details)\b', q))
@@ -330,7 +333,7 @@ def check_fast_path(question: str):
         if "location" in intents:
             return f"Our clinic is located at {CLINIC_ADDRESS}. You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}."
         if "hours_weekday" in intents:
-            return f"You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+            return f"You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}. Opening hours: {OPENING_HOURS_SUMMARY}"
         return f"You can call us on {CLINIC_PHONE} or email us at {CLINIC_EMAIL}."
 
     if "location" in intents and "phone" in intents:
@@ -340,36 +343,36 @@ def check_fast_path(question: str):
         return f"Our clinic is located at {CLINIC_ADDRESS}, and you can email us at {CLINIC_EMAIL}."
 
     if "location" in intents and "hours_weekday" in intents:
-        return f"Our clinic is located at {CLINIC_ADDRESS}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+        return f"Our clinic is located at {CLINIC_ADDRESS}. Opening hours: {OPENING_HOURS_SUMMARY}"
 
     if "phone" in intents and "hours_weekday" in intents:
-        return f"You can call us on {CLINIC_PHONE}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+        return f"You can call us on {CLINIC_PHONE}. Opening hours: {OPENING_HOURS_SUMMARY}"
 
     if "email" in intents and "hours_weekday" in intents:
-        return f"You can email us at {CLINIC_EMAIL}. We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+        return f"You can email us at {CLINIC_EMAIL}. Opening hours: {OPENING_HOURS_SUMMARY}"
 
     # Combinations with Pricing
     if "broad_pricing" in intents and "hours_weekday" in intents:
-        return f"We are open Monday to Friday from 8:30 am to 5:30 pm, with late opening on Wednesdays.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+        return f"Opening hours: {OPENING_HOURS_SUMMARY}\n\n{POPULAR_PRICES_BULLETS}"
 
     if "broad_pricing" in intents and "location" in intents:
-        return f"Our clinic is located at {CLINIC_ADDRESS}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+        return f"Our clinic is located at {CLINIC_ADDRESS}.\n\n{POPULAR_PRICES_BULLETS}"
 
     if "broad_pricing" in intents and "phone" in intents:
-        return f"You can call us on {CLINIC_PHONE}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+        return f"You can call us on {CLINIC_PHONE}.\n\n{POPULAR_PRICES_BULLETS}"
 
     if "broad_pricing" in intents and "email" in intents:
-        return f"You can email us at {CLINIC_EMAIL}.\n\nOur popular treatment prices include:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460"
+        return f"You can email us at {CLINIC_EMAIL}.\n\n{POPULAR_PRICES_BULLETS}"
 
     # Combinations with Emergency
     if "emergency_info" in intents and "phone" in intents:
-        return f"If this is a dental emergency, call the clinic immediately at {CLINIC_PHONE}. If you have trouble swallowing, breathing, or severe swelling, please call 999 or go to A&E immediately."
+        return f"If this is a dental emergency, call the clinic immediately at {CLINIC_PHONE}. If you have trouble swallowing, breathing, or severe swelling, please call {EMERGENCY_NUMBER} or go to A&E immediately."
 
     if "emergency_info" in intents and "location" in intents:
-        return f"Our clinic is located at {CLINIC_ADDRESS}. For emergencies, call the clinic at {CLINIC_PHONE} or call 999 immediately if severe."
+        return f"Our clinic is located at {CLINIC_ADDRESS}. For emergencies, call the clinic at {CLINIC_PHONE} or call {EMERGENCY_NUMBER} immediately if severe."
 
     if "emergency_info" in intents and "hours_weekday" in intents:
-        return f"We are open Monday to Friday 8:30 am to 5:30 pm. For out-of-hours emergencies, please call NHS 111. During clinic hours, call {CLINIC_PHONE} (or 999 if severe)."
+        return OPENING_HOURS_EMERGENCY
 
     if "phone" in intents and "booking_link" in intents:
         return f"You can call us on {CLINIC_PHONE}. {BOOKING_RESPONSE}"
@@ -381,14 +384,8 @@ def check_fast_path(question: str):
     # "Single simple questions should still get the quick answer."
     if len(intents) == 1:
         single_key = next(iter(intents))
-        if single_key == "pricing_checkup":
-            return "A Dental Check-up is £80. Would you like to book an appointment?"
-        if single_key == "pricing_invisalign":
-            return "Invisalign starts from £1900. Would you like to book a consultation?"
-        if single_key == "pricing_implants":
-            return "Dental Implants are £3400. Would you like to book a consultation?"
-        if single_key == "pricing_whitening":
-            return "Teeth Whitening is £460 (Home kit: £460, In-office laser whitening: £630). Would you like to book an appointment?"
+        if single_key in SPECIFIC_QUICK_PRICES:
+            return SPECIFIC_QUICK_PRICES[single_key]
         if single_key in INSTANT_ANSWERS:
             return INSTANT_ANSWERS[single_key]["response"]
 
