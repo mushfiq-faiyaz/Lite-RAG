@@ -284,8 +284,10 @@ def check_fast_path(question: str):
         intents.add("hours_weekend")
     elif re.search(r'\b(evening|night|late)\b', q) and re.search(r'\b(open|hours|close)\b', q):
         intents.add("hours_evening")
-    elif (re.search(r'\b(opening\s+hours|opening\s+times?|open\s+hours|business\s+hours|working\s+hours|hours\s+of\s+operation)\b', q) or
-          re.search(r'\b(when|what\s+time)\s+do\s+you\s+(open|close)\b', q)):
+    elif (re.search(r'\b(opening\s+hours|opening\s+times?|open\s+hours|business\s+hours|working\s+hours|hours\s+of\s+operation|(?:your|clinic|the)\s+hours)\b', q) or
+          re.search(r'\b(when|what\s+time)\s+(do|are)\s+you\s+(open|close)\b', q) or
+          (re.search(r'\b(monday|tuesday|wednesday|thursday|friday)\b', q) and re.search(r'\b(open|opening|hours|times?|close|closing)\b', q)) or
+          re.fullmatch(r'hours\??', q)):
         intents.add("hours_weekday")
 
     # Booking Link
@@ -389,7 +391,13 @@ def check_fast_path(question: str):
         if single_key in SPECIFIC_QUICK_PRICES:
             return SPECIFIC_QUICK_PRICES[single_key]
         if single_key in INSTANT_ANSWERS:
-            return INSTANT_ANSWERS[single_key]["response"]
+            resp = INSTANT_ANSWERS[single_key]["response"]
+            is_yes_no = bool(re.match(r'^(are|do|is|can|will|would)\s+(you|the\s+clinic|i)\b', q))
+            if single_key == "hours_weekday" and is_yes_no:
+                return f"Yes. {resp}"
+            if single_key == "hours_weekend" and is_yes_no:
+                return f"No, {resp[0].lower()}{resp[1:]}"
+            return resp
 
     return None
 

@@ -80,17 +80,31 @@ QUICK_ACTIONS = [
 # ------------------------------------------------------------------------------
 # 5. OPENING HOURS
 # ------------------------------------------------------------------------------
-# Full weekday opening hours reply.
-OPENING_HOURS_WEEKDAY = "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+# Full weekday & weekend opening hours reply (day-by-day list).
+OPENING_HOURS_WEEKDAY = (
+    "Our opening hours are:\n"
+    "- Monday: 8:30 am to 5:30 pm\n"
+    "- Tuesday: 8:30 am to 5:30 pm\n"
+    "- Wednesday: 8:30 am to 5:30 pm (late opening available; exact closing time not listed)\n"
+    "- Thursday: 8:30 am to 5:30 pm\n"
+    "- Friday: 8:30 am to 5:30 pm\n"
+    "- Saturday: Closed (appointments by prior arrangement)\n"
+    "- Sunday: Closed"
+)
 
 # Short summary of opening hours used in the AI's instructions.
-OPENING_HOURS_SUMMARY = "Monday to Friday from 8:30 am to 5:30 pm (late opening available on Wednesdays). Closed Saturdays and Sundays."
+OPENING_HOURS_SUMMARY = (
+    "Monday: 8:30 am to 5:30 pm; Tuesday: 8:30 am to 5:30 pm; "
+    "Wednesday: 8:30 am to 5:30 pm (late opening available; exact closing time not listed); "
+    "Thursday: 8:30 am to 5:30 pm; Friday: 8:30 am to 5:30 pm; "
+    "Saturday: Closed (appointments by prior arrangement); Sunday: Closed."
+)
 
 # Reply when asked about evenings / late nights.
-OPENING_HOURS_EVENING = "We close at 5:30 pm, so we are not open in the evening. However, we do have late opening available on Wednesdays."
+OPENING_HOURS_EVENING = "We normally close at 5:30 pm Monday to Friday, with late opening available on Wednesdays (exact closing time not listed)."
 
 # Reply when asked about Saturdays, Sundays, or weekends.
-OPENING_HOURS_WEEKEND = "No, we are closed on Saturdays and Sundays. For out-of-hours emergencies, please call NHS 111."
+OPENING_HOURS_WEEKEND = "We are closed on Saturdays and Sundays (Saturday appointments can be arranged by prior arrangement). For out-of-hours emergencies, please call NHS 111."
 
 # Reply when someone asks about opening hours AND emergencies together.
 OPENING_HOURS_EMERGENCY = f"We are open Monday to Friday 8:30 am to 5:30 pm. For out-of-hours emergencies, please call NHS 111. During clinic hours, call {CLINIC_PHONE} (or 999 if severe)."
@@ -258,7 +272,8 @@ SECURITY:
 
 STYLE:
 - Plain text only. No markdown tables or HTML. Use "-" for bullets.
-- Max 4 bullets or 2-3 short sentences. Be concise and direct.
+- Max 4 bullets or 2-3 short sentences (except full day-by-day opening hours lists). Be concise and direct.
+- Do not start with "Yes" or "No" unless the visitor asked a yes-or-no question.
 
 MULTI-PART QUESTIONS:
 - When a visitor asks a question with two or more parts (for example, asking for email and phone, or asking for contact details alongside treatment or price info), you MUST read the whole question and answer EVERY part in one short message.
@@ -271,5 +286,6 @@ RULES:
 - Location: reply with {CLINIC_ADDRESS}.
 - Staff: only talk about the person asked about.
 - Booking: you cannot book. {BOOKING_RULE}
+- Opening hours: give the full day-by-day list (Monday to Sunday) using only the clinic information above. Never guess or invent missing times (if an exact late closing time is not listed, state that).
 - Unknown answer: say "I'm not sure about that" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """
