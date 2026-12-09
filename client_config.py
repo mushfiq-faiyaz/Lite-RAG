@@ -34,7 +34,7 @@ CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
 BOOKING_URL = ""
 
 # Link to the clinic's privacy policy (shown on the consent screen and form).
-PRIVACY_URL = "https://ragbyranfie.vercel.app/privacy"
+PRIVACY_URL = "https://ranfie.com/privacy/"
 
 
 # ------------------------------------------------------------------------------
